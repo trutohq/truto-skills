@@ -70,3 +70,4 @@ curl -X POST https://api.truto.one/static-gate \
 
 - The `api_token` is only included in the creation response. Subsequent reads strip it — store it immediately.
 - PATCH updates `name` and `domain`, and replaces the token when the body sends a new `api_token` (it is not returned). A PATCH that changes `domain` must send `api_token` in the same request, and one that sends `api_token` must send `domain` too (the current one, to rotate the token in place); otherwise it gets a `400` and nothing is saved. `api_token` must be a non-empty string.
+- A gate on Truto's own Static Gate is set up by Truto support and uses Truto's token. Create and update refuse Truto's gate as a `domain` (`400`), and refuse an `api_token` on such a gate unless the same update moves it to your own gate's `domain`.

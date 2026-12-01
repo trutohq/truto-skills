@@ -637,6 +637,8 @@ truto gates delete <id>
 
 A domain change must send `api_token` in the same request, and a new `api_token` must come with its `domain` (the current one, to rotate the token in place), or the server answers `400` and saves nothing. `--domain` alone can't do it; use `-b`. A sent `api_token` replaces the gate's token.
 
+A gate on Truto's own Static Gate is set up by Truto support and uses Truto's token: `create` and `update` refuse Truto's gate as a `domain`, and an `api_token` on such a gate unless the update moves it to your own gate.
+
 ### Documentation (`truto docs`)
 
 User-authored guides attached to integrations and models. **Full CRUD.**
