@@ -609,8 +609,8 @@ Sync Job V4 templates are JSON DAGs of nodes. Several node fields accept JSONata
 | `sync_job_run` | The current run row (`status`, `started_at`, `finished_at`, etc.) |
 | `tenant_id` | The integrated account's `tenant_id` (when bound to one) |
 | *integrated account context fields* | Anything in the integrated account's `context` (credentials, instance config, custom keys) — exposed at the top level (e.g. `instance_url`, `site_id`) |
-| `resources.<unified-model>.<resource>.<field>` | Output of upstream `request` nodes, addressed by the unified-API resource path |
-| `resources.<node-name>` | Output of `transform`, `spool`, `add_context`, and state nodes, addressed by node `name` |
+| `resources.<unified-model>.<resource>.<field>` | Output of upstream `request` nodes, addressed by the unified-API resource path. A `transform` or `spool` below a request passes its output on at that same path |
+| `resources.<node-name>` | The value a `get_state` or `update_state` node returned, addressed by node `name`. A `transform` or `spool` below a state node passes its output on at that same path |
 | Anything from `add_context` | Each `add_context` node merges its output into the downstream context — those keys become **top-level** for nodes downstream of it |
 | `payload.records` | Inside a `destination.config` expression — the records being written for that destination |
 | `total_records_size` | Inside a `transform` — cumulative records seen so far for the active request |
