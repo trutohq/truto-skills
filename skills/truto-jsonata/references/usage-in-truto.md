@@ -560,7 +560,7 @@ Returning `null` from `get_pagination_values_expression` ends the loop. Returnin
 For inbound webhooks (third-party services posting to Truto's webhook URL for the integration).
 
 - `payload_transform` — runs first. Its result replaces the inbound payload, so return the same shape (`body`, `raw_body`, `headers`, `query_params`, `context`).
-- `handle_verification` — runs next, on the (transformed) payload. Return an object whose `type` is `verify` (answer a handshake with `verification_response: { status_code, headers, body }`), `payload`, or `meta`. Any other result, `null` included, skips signature verification.
+- `handle_verification` — runs next, on the (transformed) payload. Return an object whose `type` is `verify` (answer a handshake with `verification_response: { status_code, headers, body }`), `payload`, or `meta`. On a `POST`, `null` or nothing fails the request, so always return an object with a `type`. It also runs on a vendor's `GET` check of the webhook URL (Meta's `hub.challenge`): the body is empty, so read `query_params` (with `$lookup` for keys that contain a dot), and only a `verify` answer is sent back.
 
 **Top-level scope:** the inbound webhook payload as the JSONata input (root): `body`, `raw_body`, `headers`, `query_params`, `context`.
 
