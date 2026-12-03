@@ -33,7 +33,7 @@ Truto evaluates these expressions with the [`@truto/truto-jsonata`](https://gith
 
 These rules exist because the cost of a fabricated `$` function is a silent runtime failure in production config.
 
-1. **Never invent a `$function`.** If a function is not in the cheatsheet below, it does not exist in `truto-jsonata`. Either:
+1. **Never invent a `$function`.** If a function is not in the cheatsheet below, it does not exist in `truto-jsonata`. (One function comes from elsewhere: Sync Job V4 node expressions also get `$spoolLookup`, added by the V4 runner; see [Sync Job V4](#sync-job-v4).) Either:
    - use a standard JSONata built-in (see [JSONata function library](https://docs.jsonata.org/string-functions)), or
    - rewrite the expression without it.
 
@@ -99,6 +99,8 @@ See [Usage in Truto](./references/usage-in-truto.md) for the complete map with e
 | Any node `run_if` | Same as `transform`. Falsy value skips the node |
 | Destination `config.expression` | Same as `transform`, plus `payload.records` |
 | Job-level `args_validation` | `{ args }`. Return `null` to proceed; return `{ "message": "..." }` to abort |
+
+The V4 runner adds one function to `transform`, `add_context`, `update_state`'s `value_expression`, a string `request.query`, `run_if` and `paginate_if`: `$spoolLookup(spool, field, value)` reads a record a `wait_for_all_pages` spool holds, once that spool has passed on. It is not part of `truto-jsonata`. See [usage-in-truto.md](./references/usage-in-truto.md) and the [Sync Jobs reference](../truto/references/sync-jobs.md#spool--collect-a-page-with-its-recurse-pages-or-every-page).
 
 ### Workflows / Daemon Jobs / Scheduled Actions
 

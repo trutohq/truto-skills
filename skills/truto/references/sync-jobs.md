@@ -224,7 +224,7 @@ With or without the flag below, only the `transform` and `spool` nodes directly 
 
 To hold **every** record of a paginated list, set `"wait_for_all_pages": true`. The spool then keeps each record of every page, `recurse` page and `loop_on` iteration that reaches it in the run's own storage. When nothing else is left in the run's queue, the nodes below it run once, on one record, `{ "count": <records held> }`, and from then on every JSONata expression of the job's nodes can read a held record:
 
-```
+```text
 $spoolLookup("<spool name>", "<field>", <value>)
 ```
 
@@ -250,8 +250,8 @@ It returns the held record whose `<field>` equals `<value>`, or `undefined`. Nam
 
 What to know about `wait_for_all_pages`:
 
-- **Size:** JSON records only, at most 100,000 in a run, each record with the request it came with under about 2 MB. A page with a larger record is dropped with a `record_error`. Past 100,000 records the spool passes nothing on, the run logs one `record_error`, and `$spoolLookup` on that spool fails. Keep only the fields you need in a `transform` before the spool.
-- **Lookups:** only once the spool has passed on, so in the nodes below it. A call before that, a name that isn't a `wait_for_all_pages` spool of the job, or a field that isn't a name or a dotted path is a `record_error` (400). The first lookup by a field indexes every held record, about 150 ms for 100,000; each lookup after that reads one record. At most 10 different fields a run.
+- **Size:** JSON records only, at most 100,000 records or 1 GB of JSON in a run, each record with the request it came with under about 2 MB. The spool passes on every record that reached it, or none: a page it can't hold (a file, a larger record) logs a `record_error`, and the spool passes nothing on; past the cap it passes nothing on too, and the run logs one `record_error`. `$spoolLookup` on such a spool fails. Keep only the fields you need in a `transform` before the spool.
+- **Lookups:** only once the spool has passed on, so in the nodes below it, and by a string or a whole number. A call it can't answer fails with a 400 that says why, never with `undefined`: before the pass-on, in a spool that passed nothing on, with a name that isn't a `wait_for_all_pages` spool of the job, a field that isn't a name or a dotted path, another kind of value, or an 11th field. In a `transform` that is a `record_error` for the page; in other expressions the node fails as on any other error there, and an `add_context` stops the work below it instead of adding nothing. The first lookup by a field indexes the records of every spool of the run, about 150 ms for 100,000; each lookup after that reads one record. At most 10 different fields a run.
 - **Timing:** the nodes below it start only after the rest of the run has finished, including branches that don't feed it.
 - **Context:** they run once, in the context of the last page the spool held, so a value that differs per `loop_on` iteration above the spool comes from that last page.
 - **Storage:** the records stay in the run's storage until the run ends, and are deleted then.
