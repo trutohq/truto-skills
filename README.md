@@ -13,7 +13,7 @@ Add this repo as a plugin marketplace, then install the plugin:
 /plugin install truto@truto-skills
 ```
 
-Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, and `truto:truto-api-conventions`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
+Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-api-conventions`, and `truto:truto-quickstart`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
 
 ### Cursor
 
@@ -47,6 +47,7 @@ Works for Cursor, Claude Code, and any other agent supported by the [`skills`](h
 | [truto-integrations-build](./skills/truto-integrations-build/SKILL.md) | Generate a new Truto integration from API docs using the agentic `truto integrations build` loop, then lint and apply |
 | [truto-unified-mappings](./skills/truto-unified-mappings/SKILL.md) | Generate unified API mapping rows (JSONata) for an integration using the agentic `truto unified-mappings build` loop, then validate and apply |
 | [truto-api-conventions](./skills/truto-api-conventions/SKILL.md) | Truto API conventions — base URL, auth, URL patterns, pagination, idempotency, and skill routing |
+| [truto-quickstart](./skills/truto-quickstart/SKILL.md) | First-run setup after `truto login`: pick apps from the codebase, install them, connect a test account, make a first API or MCP call, then build the integration in |
 
 ## Rules (Cursor only)
 

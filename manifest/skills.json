@@ -43,6 +43,12 @@
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-operator/SKILL.md"
     },
     {
+      "id": "truto-quickstart",
+      "title": "truto-quickstart",
+      "whenToUse": "A new Truto user just ran truto login and truto skills install and told you to read this skill - pick apps from the codebase, install them, connect a test account, make a first call, then build the integration into their product or agent.",
+      "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-quickstart/SKILL.md"
+    },
+    {
       "id": "truto-unified-mappings",
       "title": "truto-unified-mappings",
       "whenToUse": "Generating unified API mapping rows (JSONata) for an integration via truto unified-mappings build — validate and apply mapping config.",
