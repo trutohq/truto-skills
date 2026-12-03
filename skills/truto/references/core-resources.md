@@ -304,7 +304,7 @@ MCP tokens are scoped to a single integrated account and provide MCP protocol ac
 ### Gotchas
 
 - Credentials are stripped from list/get responses for security.
-- `region` is read-only and deprecated: Truto picks it, and you can't set or change it. On `POST /integrated-account` and `POST /link-token`, leave it out; a region other than the one Truto would pick gets a `400`.
+- `region` is read-only and deprecated: Truto picks it, and you can't set or change it. On `POST /integrated-account` and `POST /link-token`, leave it out. Where Truto runs with its own data region, any of `wnam`, `enam`, `apac` or `eu` is ignored. Elsewhere, `wnam` is accepted and any other value gets a `400`.
 - On PATCH, a stored `context.oauth` is kept; an incoming `context.oauth` is ignored.
 - Sandbox accounts cannot make write operations via unified API.
 - `tenant_id` references a [Tenant](#tenants) row (soft link — no FK). If the value doesn't match an existing tenant and is a valid tenant ID (1–255 characters, no control characters, no leading or trailing whitespace, not `.` or `..`), Truto auto-creates the tenant when the integrated account is created. Values that fail those rules still work as strings on the account but skip tenant materialization.
