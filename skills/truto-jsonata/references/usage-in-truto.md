@@ -617,6 +617,8 @@ Sync Job V4 templates are JSON DAGs of nodes. Several node fields accept JSONata
 
 > Resource paths containing `-` must be backtick-quoted in JSONata: `` resources.`knowledge-base`.`page-content` ``.
 
+Node expressions (`run_if`, `paginate_if`, a string `request.query`, `transform`, `add_context`, and `update_state`'s `value_expression`) can also call `$spoolLookup(spool, field, value)` once a `wait_for_all_pages` spool has passed on. It returns the record that spool holds whose `field` (dots for a nested one) equals `value`, compared as text, the one held last when several match, or `undefined`. Calling it before the pass-on, or with a name or field it can't use, is a `record_error`. See the [Sync Jobs reference](../../truto/references/sync-jobs.md#spool--collect-a-page-with-its-recurse-pages-or-every-page).
+
 See the [full Sync Jobs reference](../../truto/references/sync-jobs.md#whats-in-scope) for more.
 
 ### `transform.config.expression` — reshape records

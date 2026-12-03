@@ -130,6 +130,8 @@ When the runtime evaluates a placeholder or expression for a node, the following
 
 > Resource paths that contain `-` must be quoted in JSONata with backticks (`` `knowledge-base` ``). In `{{...}}` placeholders, write the path with dots: `{{resources.knowledge-base.pages.id}}`.
 
+A node's JSONata expressions can also call `$spoolLookup(spool, field, value)` to read a record a `wait_for_all_pages` spool holds: see [`spool`](#spool--collect-a-page-with-its-recurse-pages-or-every-page).
+
 ### Node types
 
 #### `request` — fetch from a unified, proxy, or custom resource
@@ -220,33 +222,40 @@ The parent's next page, and each `loop_on` iteration, is spooled separately. So 
 
 With or without the flag below, only the `transform` and `spool` nodes directly below a spool run: an `add_context` or `request` that depends on the spool itself never runs, so put a `transform` between them. If no page reaches the spool, such as when the list is empty, nothing below it runs.
 
-To collect **every** page, set `"wait_for_all_pages": true`. The spool then holds every page, `recurse` page and `loop_on` iteration that reaches it, and passes them on together, when nothing else is left in the run's queue. Use it to build one lookup from a paginated list and share it through `add_context`:
+To hold **every** record of a paginated list, set `"wait_for_all_pages": true`. The spool then keeps each record of every page, `recurse` page and `loop_on` iteration that reaches it in the run's own storage. When nothing else is left in the run's queue, the nodes below it run once, on one record, `{ "count": <records held> }`, and from then on every JSONata expression of the job's nodes can read a held record:
+
+```
+$spoolLookup("<spool name>", "<field>", <value>)
+```
+
+It returns the held record whose `<field>` equals `<value>`, or `undefined`. Name a nested field with dots (`profile.email`). Values compare as text, so `42` finds `"42"`. When several records match, the one held last wins. Use it instead of a map built with `add_context`, which would be copied into every request queued below it:
 
 ```json
 [
   { "type": "request", "name": "list-users", "resource": "ticketing/users", "method": "list",
     "integrated_account_id": "{{args.integrated_account_id}}" },
   { "type": "transform", "name": "stamp-users", "depends_on": "list-users",
-    "config": { "expression": "[{ \"users\": [resources.ticketing.users.{ \"id\": id, \"email\": emails[0].email }] }]" } },
+    "config": { "expression": "resources.ticketing.users.{ \"id\": id, \"email\": emails[0].email }" } },
   { "type": "spool", "name": "all-users", "depends_on": "stamp-users", "wait_for_all_pages": true },
-  { "type": "transform", "name": "users-index", "depends_on": "all-users",
-    "config": { "expression": "[{ \"users\": [resources.ticketing.users.users] }]" } },
-  { "type": "add_context", "name": "add-user-emails", "depends_on": "users-index",
-    "config": { "expression": "{ \"user_email_by_id\": $merge(resources.ticketing.users.users.{ id: email }) }" } },
+  { "type": "transform", "name": "users-held", "depends_on": "all-users",
+    "config": { "expression": "[{ \"held\": resources.ticketing.users.count }]" } },
   { "type": "request", "name": "list-tickets", "resource": "ticketing/tickets", "method": "list",
-    "depends_on": "users-index", "integrated_account_id": "{{args.integrated_account_id}}" }
+    "depends_on": "users-held", "integrated_account_id": "{{args.integrated_account_id}}" },
+  { "type": "transform", "name": "stamp-tickets", "depends_on": "list-tickets",
+    "config": { "expression": "resources.ticketing.tickets.{ \"id\": id, \"assignee_email\": $spoolLookup(\"all-users\", \"id\", assignees[0].id).email }" } }
 ]
 ```
 
-`list-tickets` runs once, and it and every node below it see `user_email_by_id`. Inside a JSONata path, read it from the root: `resources.ticketing.tickets.{ "email": $lookup($$.user_email_by_id, assignees[0].id) }`. A bare `user_email_by_id` there is looked up on the current ticket and finds nothing.
+`list-tickets` runs once, after every page of users is held, and `stamp-tickets` looks up each ticket's assignee.
 
 What to know about `wait_for_all_pages`:
 
-- **Size:** the spool holds at most 1 MB of JSON; past that it passes nothing on and the run logs a `record_error`. A value an `add_context` node adds is copied into every request queued below it, and each request can hold about 2 MB. Keep only the fields you need in a `transform` before the spool.
-- **Loops:** a `loop_on` below the spool, over the whole list it passes on, copies the run's context for each item, so its time grows with the square of the list: 4,000 users took about 35 seconds in a test. Look items up in the map instead, or loop over a short list.
+- **Size:** JSON records only, at most 100,000 in a run, each record with the request it came with under about 2 MB. A page with a larger record is dropped with a `record_error`. Past 100,000 records the spool passes nothing on, the run logs one `record_error`, and `$spoolLookup` on that spool fails. Keep only the fields you need in a `transform` before the spool.
+- **Lookups:** only once the spool has passed on, so in the nodes below it. A call before that, a name that isn't a `wait_for_all_pages` spool of the job, or a field that isn't a name or a dotted path is a `record_error` (400). The first lookup by a field indexes every held record, about 150 ms for 100,000; each lookup after that reads one record. At most 10 different fields a run.
 - **Timing:** the nodes below it start only after the rest of the run has finished, including branches that don't feed it.
 - **Context:** they run once, in the context of the last page the spool held, so a value that differs per `loop_on` iteration above the spool comes from that last page.
-- **Failures:** a provider error on one page ends that list there, and the spool passes on the pages before it. A `429` is different: the page is fetched again after the wait. So is a `401`: it marks the account as needing reauth, which stops a run whose accounts all need it. The run still completes when the spool passes nothing on or part of a list, so an `update_state` on `complete` moves the watermark past those records, and `delete_tracking` on a request below the spool treats the records that request didn't fetch as deleted. If the run is interrupted while the spool passes its records on, they can be passed on again.
+- **Storage:** the records stay in the run's storage until the run ends, and are deleted then.
+- **Failures:** a provider error on one page ends that list there, and the spool holds the records of the pages before it. A `429` is different: the page is fetched again after the wait. So is a `401`: it marks the account as needing reauth, which stops a run whose accounts all need it. The run still completes when the spool holds part of a list or passes nothing on, so an `update_state` on `complete` moves the watermark past those records, and `delete_tracking` on a request below the spool treats the records that request didn't fetch as deleted. If the run is interrupted while the spool passes on, the nodes below it can run again.
 
 > Spooling holds records in Durable Object storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
 
@@ -542,7 +551,7 @@ When a downstream transform needs a page together with its nested `recurse` page
 ]
 ```
 
-When it needs every page of a paginated list, as one batch, add `"wait_for_all_pages": true` to the spool (see [`spool`](#spool--collect-a-page-with-its-recurse-pages-or-every-page)).
+When a later node needs to look up records from every page of a paginated list, add `"wait_for_all_pages": true` to the spool and call `$spoolLookup` (see [`spool`](#spool--collect-a-page-with-its-recurse-pages-or-every-page)).
 
 ### Pattern: multi-destination fanout with conditional branches
 
@@ -590,8 +599,8 @@ Before saving a sync job, verify:
 - [ ] Each destination has at least one entry in `resources_to_persist`.
 - [ ] Optional inputs are gated with `run_if` and the `args_schema` marks them `required: false`.
 - [ ] `update_state` nodes depend on an `on-complete` `event` node so cursors don't advance on failed runs.
-- [ ] Avoid `spool` for unbounded data — prefer streaming via `loop_on` on the destination. A `wait_for_all_pages` spool holds at most 1 MB of JSON.
-- [ ] A spool that must see every page of a paginated list sets `wait_for_all_pages: true`; without it, the nodes below it run once per page.
+- [ ] Avoid `spool` for unbounded data — prefer streaming via `loop_on` on the destination. A `wait_for_all_pages` spool holds at most 100,000 records.
+- [ ] A lookup across every page of a paginated list uses a `wait_for_all_pages` spool and `$spoolLookup`; below a spool without it, the nodes run once per page.
 
 ---
 
