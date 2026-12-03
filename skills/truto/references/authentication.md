@@ -138,6 +138,7 @@ Use these fields when connecting a new account for a tenant.
 | `redirect_uri` | string | No | — | URL to redirect to after the connection flow completes. Mainly needed for desktop apps so they can reopen the app once the auth flow is complete. Also used with the Truto Link SDK's `sameWindow` mode. The URI is returned in the connection response so your app can navigate back. |
 | `persist_previous_context` | boolean | No | `false` | Only meaningful on reconnect (see below). |
 | `truto_static_gate_id` | uuid | No | — | Route the connection's OAuth/API calls through a static IP egress proxy. The gate must exist and be accessible in your environment. Once connected, the integrated account will also use this static gate for all subsequent unified, proxy, and custom API calls. |
+| `region` | string | No | `wnam` | Data region for the new integrated account. Options: `wnam` (West North America), `enam` (East North America), `apac` (Asia Pacific), `eu` (Europe). |
 
 ### Create Fields — Reconnect (Existing Account)
 
