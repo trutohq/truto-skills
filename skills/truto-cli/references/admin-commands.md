@@ -91,7 +91,7 @@ truto accounts list --integration-name front --status active         # combine f
 truto accounts list --features-super-query wnam                      # SuperQuery accounts in a region
 truto accounts list --created-at 2024-01-01T00:00:00Z                # ISO 8601 timestamp filters
 truto accounts get <id>
-truto accounts create -b '{"environment_integration_id":"...","tenant_id":"...","context":{...},"authentication_method":"oauth2","region":"wnam"}'
+truto accounts create -b '{"environment_integration_id":"...","tenant_id":"...","context":{...},"authentication_method":"oauth2"}'
 truto accounts update <id> --status active                          # resume a needs_reauth account once the problem is fixed at the provider
 truto accounts delete <id>
 ```
@@ -114,7 +114,7 @@ truto accounts delete <id>
 
 For broader `jq` shaping recipes (group-by, fall-back labels, manual pagination loops), see [Querying Data → `jq` recipes for finding the right account](querying-data.md#jq-recipes-for-finding-the-right-account).
 
-**Create fields:** `environment_integration_id` (required), `tenant_id` (required), `context` (JSON, required), `authentication_method` (required — `oauth2`, `api_key`, `basic`, etc.), `region` (default: `wnam`)
+**Create fields:** `environment_integration_id` (required), `tenant_id` (required), `context` (JSON, required), `authentication_method` (required — `oauth2`, `api_key`, `basic`, etc.). Truto picks the account's region; there is no field for it.
 
 **Update fields:** `tenant_id`, `status` (only `needs_reauth` to `active`; any other change is a `400` `integrated_account_status_transition`, and sending the current status changes nothing), `context` (JSON), `authentication_method`
 
