@@ -13,6 +13,8 @@ You were sent here right after `truto login` and `truto skills install`. The per
 
 They also gave a dashboard URL (`<dashboard URL>`). Use `https://app.truto.one` if none.
 
+Not signed in yet, or no Truto account? Follow https://truto.one/setup.md first. It asks the person a few questions, gets access, then sends you back here.
+
 Do every step below yourself. Do not ask questions. The only thing the person does is sign in to the third-party app (step 4). Pass `-o json` on every CLI call (the default output is a table). Details live in the `truto`, `truto-cli` and `truto-link-sdk` skills.
 
 ## 1. Pick the apps
