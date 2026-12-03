@@ -53,7 +53,7 @@ If an account with `status` `active` exists, use its `id` and go to step 5. Othe
 truto link-tokens create -b '{"tenant_id":"get-started","environment_integration_id":"<environment-integration-id>"}' -o json
 ```
 
-The reply is `{"link_token":"..."}`. The CLI sends `environment_id` for you (it is the signed-in environment); do not add it. If the call fails with `app_credentials_not_configured`, the app has no app credentials set up: use the next app and repeat from step 3. If every app fails, stop and say which apps need credentials in the dashboard.
+The reply is `{"link_token":"..."}`. Truto sets `environment_id` to the signed-in environment; do not add it. If the call fails with `app_credentials_not_configured`, the app has no app credentials set up: use the next app and repeat from step 3. If every app fails, stop and say which apps need credentials in the dashboard.
 
 Open the connect page in the person's browser (`open`, `xdg-open` or `start`):
 
