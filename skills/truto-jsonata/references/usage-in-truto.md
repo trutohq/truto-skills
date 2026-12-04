@@ -609,13 +609,15 @@ Sync Job V4 templates are JSON DAGs of nodes. Several node fields accept JSONata
 | `sync_job_run` | The current run row (`status`, `started_at`, `finished_at`, etc.) |
 | `tenant_id` | The integrated account's `tenant_id` (when bound to one) |
 | *integrated account context fields* | Anything in the integrated account's `context` (credentials, instance config, custom keys) — exposed at the top level (e.g. `instance_url`, `site_id`) |
-| `resources.<unified-model>.<resource>.<field>` | Output of upstream `request` nodes, addressed by the unified-API resource path |
-| `resources.<node-name>` | Output of `transform`, `spool`, `add_context`, and state nodes, addressed by node `name` |
+| `resources.<unified-model>.<resource>.<field>` | Output of upstream `request` nodes, addressed by the unified-API resource path. A `transform` or `spool` below a request passes its output on at that same path |
+| `resources.<node-name>` | The value a `get_state` or `update_state` node returned, addressed by node `name`. A `transform` or `spool` below a state node passes its output on at that same path |
 | Anything from `add_context` | Each `add_context` node merges its output into the downstream context — those keys become **top-level** for nodes downstream of it |
 | `payload.records` | Inside a `destination.config` expression — the records being written for that destination |
 | `total_records_size` | Inside a `transform` — cumulative records seen so far for the active request |
 
 > Resource paths containing `-` must be backtick-quoted in JSONata: `` resources.`knowledge-base`.`page-content` ``.
+
+Node expressions (`run_if`, `paginate_if`, a string `request.query`, `transform`, `add_context`, and `update_state`'s `value_expression`) can also call `$spoolLookup(spool, field, value)` once a `wait_for_all_pages` spool has passed on. It returns the record that spool holds whose `field` (dots for a nested one) equals `value`, compared as text, the one held last when several match, or `undefined`. A call it can't answer (before the pass-on, in a spool that passed nothing on, or with a name, field or value it can't use) fails with a 400 that says why, never with `undefined`: a `record_error` for the page in a `transform`; in the `run_if` of a node with no `depends_on`, which runs as the run starts, the run fails to start; and in any other expression the run fails with that reason. If the run's storage still fails after the call has tried it again, the call fails the same way, with a 500. A call with no value (`null` or none) returns `undefined`, even before the pass-on. It is added by the V4 runner, not by `truto-jsonata`, so it exists only in these expressions. See the [Sync Jobs reference](../../truto/references/sync-jobs.md#spool--collect-a-page-with-its-recurse-pages-or-every-page).
 
 See the [full Sync Jobs reference](../../truto/references/sync-jobs.md#whats-in-scope) for more.
 
