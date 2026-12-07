@@ -560,11 +560,13 @@ truto datastores list
 truto datastores get <id>
 truto datastores create -b '{"label":"my-bucket","type":"s3","config":{...}}'
 truto datastores update <id> -b '{"label":"Renamed Store","config":{...}}'
-truto datastores test <id>    # test the connection
+truto datastores test <id>    # object stores only (see below)
 truto datastores delete <id>
 ```
 
 **Create fields:** `label` (required), `type` (required), `config` (JSON, required)
+
+`datastores test` calls `POST /datastore/:id/test/listObjects`, which only object stores have. For Postgres, BigQuery, Snowflake and Pinecone, call `POST /datastore/:id/test/testConnection` instead.
 
 ### Daemons (`truto daemons`)
 

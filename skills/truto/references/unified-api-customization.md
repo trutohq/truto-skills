@@ -527,7 +527,7 @@ The `response_mapping`, `query_schema`, `default_query`, and `default_body` fiel
 truto unified marketing campaigns -a "$TEST_ACCOUNT_ID" -o json
 ```
 
-Use a sandbox or staging account first. If the response shape isn't what you expected, check:
+Use a test account first. If the response shape isn't what you expected, check:
 
 1. The base + override merge via the meta endpoint (above) — is your `response_mapping` actually present?
 2. The JSONata is referencing the right scope variables — see the [per-field scope tables](../../truto-jsonata/references/usage-in-truto.md#1-unified-api-mapping-overrides--the-main-jsonata-surface) in the truto-jsonata skill.

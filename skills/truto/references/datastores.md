@@ -69,6 +69,8 @@ curl -X POST https://api.truto.one/datastore \
 | `port` | number | Port (default: 6333) |
 | `collection` | string | Collection name |
 
+**Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone:** see `DatastoreAzureBlobStorageConfig`, `DatastorePostgresConfig`, `DatastoreBigQueryConfig`, `DatastoreSnowflakeConfig` and `DatastorePineconeConfig` in the [public OpenAPI spec](https://api.truto.one/schema/openapi.yml).
+
 ## Response
 
 `GET /datastore/:id` returns the datastore directly (with credentials stripped):
@@ -96,5 +98,5 @@ Note that `api_key`, `secret_access_key`, and similar credential fields are not 
 ## Gotchas
 
 - Datastore credentials are stripped from GET responses.
-- Test operations (`POST /:id/test/:method`) work for every supported type. A `mongo_data_api` or `qdrant` datastore returns `400`.
+- Test operations (`POST /:id/test/:method`) work for every supported type. A `mongo_data_api` or `qdrant` datastore returns `400`. `truto datastores test` calls `listObjects`, so it tests only S3, GCS and Azure Blob Storage; test Postgres, BigQuery, Snowflake and Pinecone with `POST /datastore/:id/test/testConnection`.
 - PATCH merges the existing config with the new values (deep merge), then validates the merged result.
