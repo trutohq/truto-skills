@@ -84,7 +84,6 @@ Live tenant connections to integrations. **Full CRUD.**
 ```bash
 truto accounts list
 truto accounts list --tenant-id <tid>
-truto accounts list --is-sandbox true
 truto accounts list --integration-name hubspot                       # filter by integration slug
 truto accounts list --status needs_reauth                            # filter by lifecycle status
 truto accounts list --integration-name front --status active         # combine filters
@@ -102,7 +101,6 @@ truto accounts delete <id>
 | Flag                              | API param              | Notes                                                                                                       |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `--tenant-id <tid>`               | `tenant_id`            | Filter by [tenant](../../truto/references/core-resources.md#tenants) id.                                       |
-| `--is-sandbox <bool>`             | `is_sandbox`           | `true` / `false`.                                                                                           |
 | `--integration-name <slug>`       | `integration.name`     | Integration slug, e.g. `hubspot`, `salesforce`, `front`. Also accepts the dotted form `--integration.name`. |
 | `--status <state>`                | `status`               | One of `active`, `connecting`, `post_install_error`, `validation_error`, `needs_reauth`.                    |
 | `--features-super-query <region>` | `features.super_query` | SuperQuery region: `apac` or `wnam`. Also accepts `--features.super_query`.                                 |
@@ -124,7 +122,7 @@ For broader `jq` shaping recipes (group-by, fall-back labels, manual pagination 
 # Quick summary — "what is this account?" in one call
 truto accounts identify <id> -o json
 # Returns: id, tenant_id, integration_name, integration_label, status,
-#          authentication_method, is_sandbox, created_at, plus connection
+#          authentication_method, created_at, plus connection
 #          hint fields (subdomain, domain, site_url, etc.) when present.
 
 # Compact get — only list-view columns
@@ -555,7 +553,7 @@ truto mcp-tokens delete <account-id> <token-id> [-f]
 
 ### Datastores (`truto datastores`)
 
-External storage connections: S3, GCS, MongoDB, Qdrant, PostgreSQL. **Full CRUD.**
+External storage connections: S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone. **Full CRUD.**
 
 ```bash
 truto datastores list

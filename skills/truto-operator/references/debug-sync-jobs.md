@@ -60,11 +60,11 @@ A run is one of six states. Two of them (`running`, `rate_limited`) are *in prog
 
 ## When `completed` but the destination is empty
 
-A sync run writes to one or more **destinations** — a `webhook`, a `datastore` (S3 / GCS / Qdrant / MongoDB), or `superquery`. A `completed` run with an empty destination is a *delivery* problem, not a fetch problem, and the destination type decides where you go:
+A sync run writes to one or more **destinations** — a `webhook`, a `datastore` (S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone), or `superquery`. A `completed` run with an empty destination is a *delivery* problem, not a fetch problem, and the destination type decides where you go:
 
 - Read the run's `rapid_bridge` logs: `num_records` shows the fetch side produced rows, while **`webhook_successful`** and **`datastore_successful`** tell you whether each delivery leg actually succeeded.
 - **Webhook** destination → [P5](./debug-webhook-delivery.md).
-- **Datastore** destination (S3/GCS/Qdrant/Mongo) → inspect the datastore config and delivery — see [Datastores](../../truto/references/datastores.md). A leg with `datastore_successful: false`, or a `resources_to_persist` that didn't match any produced resource, lands nothing even though the run completed.
+- **Datastore** destination → inspect the datastore config and delivery — see [Datastores](../../truto/references/datastores.md). A leg with `datastore_successful: false`, or a `resources_to_persist` that didn't match any produced resource, lands nothing even though the run completed.
 - **SuperQuery** destination → confirm the SuperQuery destination id and region on the run.
 
 If `num_records > 0` but nothing arrived, the fault is the destination leg, not the sync — don't re-run the fetch.

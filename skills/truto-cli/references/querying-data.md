@@ -457,7 +457,7 @@ These are designed to be the first commands an LLM agent runs after `accounts li
 
 ## `jq` recipes for finding the right account
 
-`truto accounts list` supports server-side filtering on `--tenant-id`, `--is-sandbox`, `--integration-name` (alias `--integration.name`), `--status`, `--features-super-query` (alias `--features.super_query`), `--created-at`, and `--updated-at` — see [the API docs](https://truto.one/docs/api-reference/admin/integrated-accounts/list.md). **Always use these flags first**; only fall back to client-side `jq` filtering when you need shaping that the API can't express (group-by, fall-back labels, custom output columns).
+`truto accounts list` supports server-side filtering on `--tenant-id`, `--integration-name` (alias `--integration.name`), `--status`, `--features-super-query` (alias `--features.super_query`), `--created-at`, and `--updated-at` — see [the API docs](https://truto.one/docs/api-reference/admin/integrated-accounts/list.md). **Always use these flags first**; only fall back to client-side `jq` filtering when you need shaping that the API can't express (group-by, fall-back labels, custom output columns).
 
 > **Heads up:** `--profile` does **not** scope the listing — it only swaps the API token + URL. To narrow by integration you must pass `--integration-name`.
 

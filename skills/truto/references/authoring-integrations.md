@@ -758,7 +758,7 @@ truto integrations create -b "$(jq -c '{name:"acme-crm", category:"crm", config:
 
 The response includes the integration's `id`. Save it as `$INTEGRATION_ID`.
 
-### Step 5 — Install in your environment + connect a sandbox
+### Step 5 — Install in your environment + connect a test account
 
 ```bash
 truto environment-integrations create -b "{\"integration_id\":\"$INTEGRATION_ID\",\"is_enabled\":true,\"show_in_catalog\":true}"
@@ -808,7 +808,7 @@ Once your integration is live in your environment, the related references cover 
 
 | You want to… | Reference |
 |---|---|
-| Connect a sandbox account end-to-end and make your first unified API call | [Getting Started](./getting-started.md) |
+| Connect a test account end-to-end and make your first unified API call | [Getting Started](./getting-started.md) |
 | Override the integration's HTTP behavior for one of your environments (different auth header, different pagination, etc.) | [Customizing Integrations](./customizing-integrations.md) |
 | Map the integration into an existing or new unified API model | [Unified API Customization](./unified-api-customization.md) |
 | Add custom (non-CRUD) methods callable through the proxy API, or use ad-hoc `/custom/{path}` calls | [Proxy & Custom API → Authoring Custom-API Handlers](./proxy-and-custom-api.md#authoring-custom-api-handlers) |
@@ -824,7 +824,6 @@ Once your integration is live in your environment, the related references cover 
 - **`update` requires `version`.** The `integration` resource uses optimistic locking. Fetch the row with `truto integrations get <id> -o json | jq -r .version` and include the value in your update body. The CLI's `truto integrations update` enforces this.
 - **`update` replaces `config`.** The `config` you send is validated whole and stored as-is (only stored OAuth/JWT/AWS client secrets are carried over). Sending `{ "config": { "label": "New" } }` drops `credentials`, `resources`, and everything else — fetch the current config, edit it, and send the complete object.
 - **Validate locally before pushing.** `truto integrations validate --file acme.json` runs the same `IntegrationConfig` schema check the backend runs at create/update time. Cheaper than waiting for the round-trip and produces JSON-path errors that point to the broken field.
-- **Sandbox accounts can read but cannot write.** Calls to `/proxy/{resource}` `POST/PATCH/DELETE` against a sandbox-flagged account return `405` regardless of the integration config. Test reads with sandbox accounts; test writes with non-sandbox.
 - **Backtick-quote keys with hyphens or special characters in JSONata.** `` headers.`x-rate-limit` ``, `` $.body.`event-type` ``. JSONata's dot syntax doesn't accept hyphens.
 - **`{{...}}` is placeholder syntax, not JSONata.** Inside `authorization.config`, `body`, and `headers`, Truto resolves placeholders such as `{{api_key}}` against the integrated account's `context` before sending; in webhook `signature_verification.config` they resolve against the inbound payload (`{{raw_body}}`, `{{headers.x-signature}}`), except `secret`, a basic `username` and `password`, and a JWT's `jwks_uri`, `issuer`, `email` and `subject`, which may read only the stored context (`{{context.webhook_secret}}`). JSONata `$` functions don't run in those fields. See [Sync Jobs § Templating placeholders vs JSONata](./sync-jobs.md#templating-placeholders-vs-jsonata) for the full distinction.
 - **Multi-format credentials use a map, not an array.** When an integration supports both `api_key` and `oauth2`, write `credentials: { "api_key": { ... }, "oauth2": { ... } }`. The Link UI shows the customer a tab per format. Single-format integrations use the credential object directly.

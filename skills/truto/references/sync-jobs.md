@@ -1,6 +1,6 @@
 # Sync Jobs
 
-A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Qdrant / MongoDB, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
+A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
 
 > **This reference covers V4 (`default_runtime_version: 4`) — the current runtime, and what every *new* sync job should use.** Older jobs may still run on V1–V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version` first — the config shape and available node types differ by version. To operate/debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
 
@@ -58,7 +58,7 @@ curl -X POST https://api.truto.one/sync-job \
 | `default_runtime_version` | number | No | **Set to `4` explicitly.** If you omit it, `POST /sync-job` stamps a legacy default (currently `3`; the create schema's own default is `2`) — so a job created without this field will **not** be V4. Always set it. |
 | `args_schema` | object | No | JSON-Schema-like definition of `args` (see [Args Schema](#args-schema)) |
 | `args_validation` | string | No | JSONata expression evaluated against `args` to gate the run (see [Args Validation](#args-validation)) |
-| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs with the same `mutex_key` cannot execute concurrently |
+| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs of the same sync job with the same `mutex_key` cannot execute concurrently |
 | `state_key` | string \| null | No | Placeholder-templated key. Namespaces the persistent state used by `get_state` / `update_state` / `delete_state` |
 | `resources` | array | No | The pipeline DAG (see [Designing the Resource Graph](#designing-the-resource-graph)) |
 
@@ -320,7 +320,7 @@ The webhook receives a payload of `{ resource, records, meta, retryAfter? }`. Re
 
 | Field | Description |
 |-------|-------------|
-| `method` | The datastore method to call. For S3/GCS: `uploadObject`. For Qdrant: `upsertPoints`. For MongoDB: `insertMany`, `update`, `deleteMany`. The exact set depends on the datastore type |
+| `method` | The datastore method to call. For S3/GCS/Azure Blob Storage: `uploadObject`. For Postgres: `insertRows`, `upsertRows`, `deleteRows`. For BigQuery and Snowflake: `insertRows`. For Pinecone: `upsert`, `upsertDocuments`. The exact set depends on the datastore type |
 | `config.id` | Datastore id (created via `/datastore`) |
 | `config.config` | Method-specific arguments. Each value is placeholder-templated against the destination context (`args`, `payload`, all `add_context` keys, the integrated-account context fields) |
 

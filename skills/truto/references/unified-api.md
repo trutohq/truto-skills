@@ -194,7 +194,7 @@ Stack traces are never returned in production. Common status codes:
 | 401 | Missing or invalid authentication |
 | 403 | Authenticated but not allowed (e.g. integrated-account token hitting a disallowed endpoint) |
 | 404 | Resource not found |
-| 405 | Method not allowed (e.g. write on a sandbox account) |
+| 405 | Method not allowed |
 | 409 | Conflict (e.g. duplicate resource) |
 | 429 | Rate limited |
 | 500 | Internal server error |
@@ -286,6 +286,5 @@ If the same `Idempotency-Key` is sent again, the cached response is returned wit
 
 ## Gotchas
 
-- Sandbox integrated accounts cannot make write operations (POST, PATCH, DELETE return `405 Method Not Allowed`).
 - The `id` path parameter in update/delete is optional — some integrations pass the ID in the request body instead.
 - Binary/blob responses (e.g., file downloads) are returned with the appropriate `Content-Type` header, not as JSON.

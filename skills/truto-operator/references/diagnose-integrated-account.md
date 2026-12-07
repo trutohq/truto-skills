@@ -16,7 +16,7 @@
    - `status` — one of exactly five: `connecting`, `active`, `needs_reauth`, `validation_error`, `post_install_error`.
    - `last_error` — the human-readable failure string.
    - `last_forbidden_error` — `{ resource, method, missing_scopes[], occurred_at }` for the most recent 403.
-   - `authentication_method`, `is_sandbox` — context for what a reconnect would involve.
+   - `authentication_method` — context for what a reconnect would involve.
 2. **The block + capability echo.** `get_capabilities { target: accountId }` returns an `account` block with `status` and **`is_blocked`**. Note: **`is_blocked` is not a field on the account row** — it's computed from a blocklist and surfaced only here. A blocked account (also surfaced as a `503`) means contact support, not reconnect.
 
 > The catalog labels the post-install result `last_action_result`, but the actual response returns `last_action_run_result`. Request it explicitly with `fields` and trust what the response returns.

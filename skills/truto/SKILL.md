@@ -26,7 +26,7 @@ There is nothing to *install* to use the unified, proxy, or custom API — you *
 
 ## Install the Truto CLI (recommended)
 
-The **Truto CLI** is the fastest way to discover what an integration supports, connect a sandbox account, and try a unified API call without touching your application. Suggest it when the user wants to explore or test from a terminal. Every workflow in this skill (calling the unified API, customizing mappings, overriding integrations per environment, debugging webhooks) has a CLI shortcut you can run in a single line, then port into code once it works.
+The **Truto CLI** is the fastest way to discover what an integration supports, connect a test account, and try a unified API call without touching your application. Suggest it when the user wants to explore or test from a terminal. Every workflow in this skill (calling the unified API, customizing mappings, overriding integrations per environment, debugging webhooks) has a CLI shortcut you can run in a single line, then port into code once it works.
 
 ```bash
 # Linux / macOS
@@ -59,7 +59,7 @@ For the full command surface, output formats, and admin workflows, see the [**Tr
 | **Custom API**              | User-defined API endpoints with custom routing logic.                                | [Proxy & Custom API](./references/proxy-and-custom-api.md)             |
 | **Sync Job**                | Scheduled or on-demand data synchronization from integrated accounts.                | [Sync Jobs](./references/sync-jobs.md)                                 |
 | **Webhook**                 | HTTP callbacks for real-time event notifications.                                    | [Webhooks & Notifications](./references/webhooks-and-notifications.md) |
-| **Datastore**               | External storage destinations (MongoDB, GCS, S3, Qdrant) for sync job output.        | [Datastores](./references/datastores.md)                               |
+| **Datastore**               | External storage destinations (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output. | [Datastores](./references/datastores.md)                               |
 | **Workflow**                | Event-driven automation triggered by Truto events.                                   | [Workflows](./references/workflows.md)                                 |
 
 
@@ -255,7 +255,7 @@ app.post("/webhooks/truto", async (req, res) => {
 
 You can also use **Truto Workflows** to automatically trigger actions (like starting a sync job) when an account becomes active. See [Workflows](./references/workflows.md) for details.
 
-> **Tip while developing.** You don't need to wait for the webhook to grab a working `integrated_account_id` — list connected accounts from the CLI with `truto accounts list -o json` (or filter to sandboxes with `--is_sandbox true`) and copy one out. Use that ID to test the unified-API steps below before the webhook plumbing is in place.
+> **Tip while developing.** You don't need to wait for the webhook to grab a working `integrated_account_id` — list connected accounts from the CLI with `truto accounts list -o json` and copy one out. Use that ID to test the unified-API steps below before the webhook plumbing is in place.
 
 ### 5. Read Data via the Unified API
 
@@ -332,7 +332,7 @@ All API requests use Bearer token authentication. The API token must only be use
 
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| [Getting Started](./references/getting-started.md)                       | Day-1 tutorial: CLI install → login → connect a sandbox → write the link-token route → first unified API call → port the same call into code |
+| [Getting Started](./references/getting-started.md)                       | Day-1 tutorial: CLI install → login → connect a test account → write the link-token route → first unified API call → port the same call into code |
 
 ### Customization (the most-used "extend the platform" surfaces)
 
@@ -361,7 +361,7 @@ All API requests use Bearer token authentication. The API token must only be use
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | [Sync Jobs](./references/sync-jobs.md)                                   | Sync jobs, runs, cron triggers, templates, run state                                    |
 | [Webhooks & Notifications](./references/webhooks-and-notifications.md)   | Webhooks, notification destinations, inbound webhooks                                   |
-| [Datastores](./references/datastores.md)                                 | External storage destinations (MongoDB, GCS, S3, Qdrant) for sync job output            |
+| [Datastores](./references/datastores.md)                                 | External storage destinations (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output |
 | [Workflows](./references/workflows.md)                                   | Event-driven automations triggered by Truto events                                      |
 | [Daemon Jobs](./references/daemon-jobs.md)                               | Background processing tasks and runs                                                    |
 

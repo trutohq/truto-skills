@@ -9,10 +9,10 @@ You'll go from zero to a working integration in roughly 15 minutes.
 By the end of this tutorial you'll have:
 
 1. The Truto CLI installed and authenticated.
-2. A sandbox integrated account connected via `truto link-tokens` + the Truto Link SDK.
+2. A test integrated account connected through a link token and Truto's connect page.
 3. A backend route that mints link tokens for your end-users.
 4. A backend webhook handler that knows when an account is ready.
-5. A first unified-API call against the connected sandbox — the same call your app will make in production.
+5. A first unified-API call against the connected test account — the same call your app will make in production.
 
 ## Prerequisites
 
@@ -79,16 +79,23 @@ Use `truto integrations list --name <name> -o json` to find the `integration_id`
 
 ---
 
-## Step 3 — Connect your first sandbox account
+## Step 3 — Connect a test account
 
-For the rest of this tutorial we'll use a **sandbox** account — a connection Truto provisions against the integration's sandbox API rather than the live one. Sandboxes don't bill third-party API quota and can be revoked at any time.
+For the rest of this tutorial we'll use a **test account**: sign in to the third-party app with the vendor's test or developer account, not a customer's live one.
 
-The fastest way to get a sandbox is from the dashboard's "Accounts" page → "Connect Sandbox." You'll get an `integrated_account_id` back.
-
-To grab it from the CLI:
+Mint a link token from the CLI and open the connect page with it:
 
 ```bash
-truto accounts list --is_sandbox true -o json
+truto link-tokens create --tenant-id "test-tenant-123" -o json
+# → {"link_token":"..."}
+```
+
+Open `https://app.truto.one/connect-account?link_token=<link_token>` in a browser, pick the integration and sign in with the test account. Steps 5 and 6 build the same flow into your app.
+
+To grab the account from the CLI:
+
+```bash
+truto accounts list --tenant-id "test-tenant-123" -o json
 ```
 
 Save the `id` field as `$ACCOUNT_ID`. We'll use it everywhere below.
@@ -103,7 +110,7 @@ Before writing any application code, prove the data flow works end-to-end with t
 truto unified crm contacts -a "$ACCOUNT_ID" -o json
 ```
 
-You should see a paginated list of contacts in Truto's unified shape (`id`, `first_name`, `last_name`, `email`, etc.) — regardless of which CRM the sandbox is connected to. That's the point of the unified API: one shape across providers.
+You should see a paginated list of contacts in Truto's unified shape (`id`, `first_name`, `last_name`, `email`, etc.) — regardless of which CRM the account is connected to. That's the point of the unified API: one shape across providers.
 
 Other things to try:
 
@@ -396,7 +403,5 @@ And for the CLI itself:
 **Unified call returns data but missing fields.** The base mapping doesn't surface them. Either drop down to `truto proxy <resource>` for the raw provider shape, or add an [environment override](./unified-api-customization.md#workflow-1--modify-an-existing-unified-api-mapping-per-environment) that includes the field.
 
 **Webhook handler isn't being called.** Verify the subscription with `truto webhooks list -o json` and trigger a test with `truto webhooks test --id <webhook-id>`. If your URL is local, expose it with [ngrok](https://ngrok.com) or similar.
-
-**Sandbox writes return 405.** Sandboxes are read-only by design. Either connect a real account (carefully — it touches the live third-party API) or move write tests to the proxy with a stubbed provider.
 
 For deeper debugging, every CLI command supports `-v` to print request/response details to stderr — `truto unified crm contacts -a "$ACCOUNT_ID" -v -o json` shows exactly what URL was called, what headers were attached, and what came back.

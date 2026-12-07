@@ -102,7 +102,7 @@ For large catalogs, shipping every tool schema in `tools/list` bloats LLM contex
 |---|---|
 | `search_tools(query, limit?)` | Stateless lexical hybrid search over name, resource, method, tags, description, and argument names. Empty or zero-hit query returns tool names grouped by resource (browse fallback). |
 | `get_tool_schema(tool_names[])` | Full input schemas for 1–5 named tools; typos get did-you-mean suggestions. |
-| `call_tool(tool_name, arguments)` | Executes a discovered tool via the normal proxy path (sandbox guards and method/tag filters unchanged). |
+| `call_tool(tool_name, arguments)` | Executes a discovered tool via the normal proxy path (method/tag filters unchanged). |
 
 `methods` / `tags` still scope the searchable catalog. Clients must not invent tool names — discover via `search_tools`, then `get_tool_schema`, then `call_tool`. Calling a real tool name directly with `tools/call` in discovery mode returns an error telling the client to use `search_tools`.
 

@@ -63,7 +63,7 @@ Unified API errors add a `truto_error_insight` block. Each key is independent �
 | `401` | **No `truto_is_remote_error`:** your token is missing/expired/wrong. **With `truto_is_remote_error: true`:** the provider rejected the connection's credentials — Truto flips the account to `needs_reauth`, sets `last_error`, fires `integrated_account:authentication_error`, and keeps returning 401 **until the end user reconnects**. | No | Remote 401 → [P6](./diagnose-integrated-account.md) |
 | `403` | Authenticated but not allowed. Check `truto_error_insight.forbidden_error.value.missing_scopes` — if non-empty it's an OAuth scope gap a reconnect-with-scopes fixes. | No | Missing scopes → [P6](./diagnose-integrated-account.md) |
 | `404` | The resource doesn't exist, **or** the account/environment isn't visible to your token. | No | Check casing / target / token scope |
-| `405` | Method not allowed on that route. **Sandbox accounts return 405 on `POST`/`PATCH`/`DELETE` — they're read-only.** | No | Use a non-sandbox account to write |
+| `405` | Method not allowed on that route. | No | Use a method the route accepts |
 | `409` | On unified/proxy: the provider rejected a create/update on a uniqueness constraint (`truto_is_remote_error: true`; check `raw_response` for the field). Admin routes (tenants, link tokens) also return Truto-side 409s. | No | Resolve the conflict in the request |
 | `422` | Payload well-formed but the provider's own validation rejected it. | No | Fix per `raw_response` |
 | `429` | Rate limited — see below. | **Yes**, after `Retry-After` | Back off |

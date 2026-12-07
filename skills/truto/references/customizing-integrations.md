@@ -426,7 +426,6 @@ Semantics:
 - **Override is per-environment-integration, not per-account.** All accounts in the environment share the override. To change HTTP behavior for one connected account, set `integration_override` on that integrated account (`PATCH /integrated-account/:id`); it deep-merges into the integration config for that account only. For data-shape changes on one account, use `unified_model_override` ([Unified API Customization Workflow 2](./unified-api-customization.md#workflow-2--override-one-connected-account)).
 - **Dynamic pagination and inbound webhooks are the heaviest JSONata users in the integration override surface.** Lean on `truto environment-integrations show-override <id>` after each patch to verify the override landed in the slot you expected before debugging the JSONata.
 - **Only `override-*` helpers merge for you.** `override-auth` / `override-pagination` / `override-rate-limit` / `override-webhook` fetch + shallow-merge one slot, then PATCH the complete object. CLI `update` and raw HTTP do not — you supply the full override.
-- **Sandbox accounts can read with overridden auth/pagination but cannot write.** The proxy and unified APIs return `405` for write operations against sandbox-flagged integrated accounts regardless of overrides.
 
 ---
 

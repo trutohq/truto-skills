@@ -92,7 +92,6 @@ curl -X POST "https://api.truto.one/proxy/files?integrated_account_id=$ACCOUNT_I
 
 ### Gotchas
 
-- Sandbox integrated accounts cannot make write operations (POST, PATCH, DELETE return `405`).
 - Query parameters are forwarded to the native API, including `integrated_account_id` — the provider may ignore unknown params.
 - The `resource` name must match the native API's resource naming (case-sensitive for some providers).
 - No `/meta` endpoints for proxy API — refer to the provider's documentation.
@@ -202,7 +201,6 @@ Useful `IntegrationResourceMethod` fields when authoring custom methods (full se
 
 Authoring tips:
 
-- **Sandbox accounts can't call write methods.** Custom methods on proxy resources go through the same sandbox guard as `POST /proxy/...` — they return `405` for sandbox accounts.
 - **Idempotency.** `POST /proxy/{resource}/{method}` honors the `Idempotency-Key` header (keyed by `integrated_account_id` + path + key), so you can safely retry mutating custom methods.
 - **Use `tool_tags` to surface the method.** Resource-level (e.g. `"contacts": ["write", "bulk"]`) tags every method on that resource. Method-level (e.g. `"contacts.merge": ["bulk"]`) is unioned onto that method only — useful when one action is destructive or special-cased for MCP `config.tags` filters.
 - **Store nothing.** Like CRUD methods, custom methods are stateless — they're a description of *how to call* the upstream, nothing more.

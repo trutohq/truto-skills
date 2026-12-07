@@ -7,7 +7,7 @@
 ## What you must establish before writing
 
 1. **Runtime version.** New jobs are **V4** (`default_runtime_version: 4`) — the typed-DAG runtime. You must set this **explicitly**: `POST /sync-job` stamps a legacy default (currently `3`) when it's omitted, so a job created without it will *not* be V4. (Editing an *existing* job? `GET /sync-job/{id}` and match its version — see [P4 · step 1](./debug-sync-jobs.md#step-1--which-runtime-version); pre-V4 jobs use a flat request/transform list, not the V4 DAG, so compose in their shape.)
-2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Qdrant / Mongo), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
+2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
 3. **What to pull.** Which resources/records, and whether it's a full or **incremental** (`state_key`) sync, one destination or fan-out.
 
 ## Build it

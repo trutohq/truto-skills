@@ -64,8 +64,11 @@ truto upgrade --force      # re-download even if current
 The CLI uses API tokens. Authenticate with:
 
 ```bash
-# Interactive (prompts for profile name, API URL, token; needs a terminal)
+# Browser (CLI 1.0.46+): asks for a profile name, then you approve in the dashboard and the CLI saves a new token
 truto login
+truto login --no-browser                 # prints the sign-in URL, then asks for the code the dashboard shows
+truto login --environment-id <uuid>      # preselects the environment on the browser page (1.0.48+)
+truto login --manual                     # the old prompts: profile name, API URL, token
 
 # Non-interactive (for scripting / LLM agents)
 truto login --token <your-api-token>
@@ -258,7 +261,7 @@ A 404 or a `Version mismatch` is not a server fault by itself. Report one only w
 2. **Always run `truto capabilities <account-id> -o json` before any data-plane call.** It tells you which `proxy` resources/methods and which `unified` model/resource/methods are available for that account. Never guess them. See [Querying Data from Connected Accounts](#querying-data-from-connected-accounts-discovery-first) above and [references/querying-data.md](references/querying-data.md). Reach for `truto accounts tools <id>` only when you need the full `query_schema`/`body_schema` for a specific method.
 3. **Resource ID is positional, not a flag.** For `get`/`update`/`delete` on `truto unified` and `truto proxy`, the resource ID is the second positional argument — there is no `-d` / `--id` flag. Correct: `truto proxy contacts crd_xxx -a $ACCOUNT -m get`. Wrong: `truto proxy contacts -a $ACCOUNT -m get -d crd_xxx` (returns `error: unknown option '-d'`). Same convention for unified: `truto unified crm contacts crd_xxx -m get -a $ACCOUNT`.
 4. **Use `-v` (verbose)** to debug failures — shows raw HTTP request/response on stderr.
-5. **Non-interactive login:** `truto login --token <token>` skips all prompts. Without a terminal `--token` is required: plain `truto login` there exits 1 and saves nothing.
+5. **Non-interactive login:** `truto login --token <token>` skips all prompts and the browser. Without a terminal, plain `truto login` (CLI 1.0.48+) prints the sign-in URL and waits up to 5 minutes for a person to approve it in a browser; older versions exit 1 and save nothing. `--manual` and `--no-browser` still need a terminal.
 6. **Use `truto context`** to get a full CLI reference as markdown, or `truto context --full` for the complete command tree with all flags.
 7. **Pagination:** List commands return 25 results by default. Use `truto export` for exhaustive data.
 8. **Resource path convention:** In `export`/`diff`, `crm/contacts` (with `/`) = unified API, `tickets` (no `/`) = proxy API.
@@ -277,7 +280,7 @@ A 404 or a `Version mismatch` is not a server fault by itself. Report one only w
   - Streaming consumers: use `-o ndjson` and pipe to `head`, `jq -c`, `grep`, etc. — one JSON object per line, safe to truncate.
   - Anything that might be larger than a screen: redirect to a file first, then process. `truto … -o json > /tmp/out.json && jq … /tmp/out.json`.
   - The default `-o table` also truncates values silently — never rely on it for IDs, URLs, or anything you'll feed back into another command.
-- **`truto accounts list` server-side filters** — `--tenant-id`, `--is-sandbox`, `--integration-name` (alias `--integration.name`), `--status` (`active` / `connecting` / `post_install_error` / `validation_error` / `needs_reauth`), `--features-super-query` (alias `--features.super_query`, values `apac` / `wnam`), `--created-at`, `--updated-at`. Setting `--profile` is **not** a substitute — it only swaps token + API URL; you still need the filter flag to scope by integration. Verify with `truto accounts list --help`. Examples:
+- **`truto accounts list` server-side filters** — `--tenant-id`, `--integration-name` (alias `--integration.name`), `--status` (`active` / `connecting` / `post_install_error` / `validation_error` / `needs_reauth`), `--features-super-query` (alias `--features.super_query`, values `apac` / `wnam`), `--created-at`, `--updated-at`. Setting `--profile` is **not** a substitute — it only swaps token + API URL; you still need the filter flag to scope by integration. Verify with `truto accounts list --help`. Examples:
   - `truto accounts list --integration-name hubspot --status active -o json`
   - `truto accounts list --integration-name front --created-at 2024-01-01T00:00:00Z -o json`
 - **Command name aliases** — Several CLI commands have shorter names than their API/docs counterparts. All aliases work interchangeably:

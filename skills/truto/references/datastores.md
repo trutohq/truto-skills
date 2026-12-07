@@ -1,6 +1,6 @@
 # Datastores
 
-Datastores are external storage destinations for sync job output. Supported types: MongoDB Data API, Google Cloud Storage, Amazon S3, and Qdrant.
+Datastores are external storage destinations for sync job output. Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone. The MongoDB Data API type (`mongo_data_api`) was removed because MongoDB ended the Atlas Data API: a stored one still lists and reads, but can't be created, edited or tested. A `qdrant` datastore answers `400` "qdrant datastores are not available on this deployment" on create, update and test.
 
 ## Endpoints
 
@@ -16,18 +16,18 @@ Datastores are external storage destinations for sync job output. Supported type
 ## Create a Datastore
 
 ```bash
-# MongoDB Data API datastore
+# Amazon S3 datastore
 curl -X POST https://api.truto.one/datastore \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "type": "mongo_data_api",
-    "label": "Production MongoDB",
+    "type": "s3",
+    "label": "Sync exports",
     "config": {
-      "data_source": "Cluster0",
-      "database": "truto_sync",
-      "api_url": "https://data.mongodb-api.com/app/...",
-      "api_key": "..."
+      "access_key_id": "AKIA...",
+      "secret_access_key": "...",
+      "region": "us-east-1",
+      "bucket": "truto-sync"
     }
   }'
 ```
@@ -36,21 +36,12 @@ curl -X POST https://api.truto.one/datastore \
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | string | Yes | `mongo_data_api`, `google_cloud_storage`, `s3`, or `qdrant` |
+| `type` | string | Yes | `s3`, `google_cloud_storage`, `azure_blob_storage`, `postgres`, `bigquery`, `snowflake` or `pinecone` |
 | `label` | string | Yes | Display name |
 | `environment_id` | uuid | Auto | Auto-set from API token |
 | `config` | object | Yes | Type-specific configuration |
 
 ### Config by Type
-
-**MongoDB Data API:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `data_source` | string | MongoDB cluster data source name |
-| `database` | string | Database name |
-| `api_url` | string | Data API URL |
-| `api_key` | string | API key |
 
 **Google Cloud Storage:**
 
@@ -85,12 +76,12 @@ curl -X POST https://api.truto.one/datastore \
 ```json
 {
   "id": "ds01...",
-  "type": "mongo_data_api",
-  "label": "Production MongoDB",
+  "type": "s3",
+  "label": "Sync exports",
   "config": {
-    "data_source": "Cluster0",
-    "database": "truto_sync",
-    "api_url": "https://data.mongodb-api.com/app/..."
+    "access_key_id": "AKIA...",
+    "region": "us-east-1",
+    "bucket": "truto-sync"
   },
   "environment_id": "9c2e...",
   "created_at": "2024-09-01 10:00:00",
@@ -105,5 +96,5 @@ Note that `api_key`, `secret_access_key`, and similar credential fields are not 
 ## Gotchas
 
 - Datastore credentials are stripped from GET responses.
-- Test operations (`POST /:id/test/:method`) only work for `google_cloud_storage` and `s3` types. Mongo and Qdrant return `400`.
+- Test operations (`POST /:id/test/:method`) work for every supported type. A `mongo_data_api` or `qdrant` datastore returns `400`.
 - PATCH merges the existing config with the new values (deep merge), then validates the merged result.
