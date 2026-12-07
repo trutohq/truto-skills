@@ -197,13 +197,13 @@ The object returned by the JSONata expression is merged into the downstream cont
 
 `add_context` is the canonical way to "carry forward" parent data when you `loop_on` children. Without it, the inner request loses access to the parent.
 
-#### `spool` — wait until all batches arrive
+#### `spool` — collect a page tree, or a whole list
 
 ```json
 { "name": "all-page-content", "type": "spool", "depends_on": "remove-remote-data" }
 ```
 
-A `spool` node has no config. It is a **barrier**: it accumulates every batch produced by the upstream node (across all pages, recursion, and loop iterations) and emits a single combined batch downstream. Use this when a downstream `transform` needs to see *all* records at once — for example, to concatenate a whole Notion page tree:
+On runtime version 4, a `spool` collects one page of its parent together with every page that page's `recurse` produced, and passes them on together. The parent's next page, and each `loop_on` iteration, is spooled separately, so the nodes below the spool run once per page. Only `transform` and `spool` nodes directly below a spool run: put a `transform` between the spool and an `add_context` or `request`. Use it when a downstream `transform` needs a whole page tree at once — for example, to concatenate a Notion page and its nested blocks:
 
 ```json
 {
@@ -215,6 +215,17 @@ A `spool` node has no config. It is a **barrier**: it accumulates every batch pr
   }
 }
 ```
+
+Set `"wait_for_all_pages": true` to wait for every page of the list that feeds the spool — its next pages and its `recurse` pages — and pass all their records on once, after the last page (an empty last page included). Use it to build a map from one paginated list before you work through another; see [Pattern: build a map from a whole list](#pattern-build-a-map-from-a-whole-list). With the flag:
+
+- **One list.** Each `loop_on` value, and each record of a parent node that queues the request, is a list of its own, and the nodes below run once per list. The spool needs a `request` above it, with only `transform` and `spool` nodes between; a job without one is refused.
+- **A list with no records** passes on an empty list: the nodes below run once, with no records.
+- **Order.** The records come grouped by page, not always in the order they were fetched.
+- **Context.** An `add_context` beside the spool, on a `transform` between the list and the spool, sets context for that page only: it doesn't reach the nodes below the spool. Build the map below the spool.
+- **A spool without the flag** between the list and this one passes each page straight on.
+- **Interruptions.** If the run is interrupted while the spool passes on, it passes on again; the requests below are still queued once, but webhook and datastore sends below it can go out again.
+- **Failures fail the run.** A lost page of that list (a provider error other than a `429`, or an error in a `transform` between the list and the spool), or an error in a `transform`, `add_context` or `spool` below it while it passes on, fails the run, so an `update_state` on the `complete` event doesn't move the watermark. A failed destination below it is logged, as any destination is. A failed page of a list further down, such as the one the map is used for, is a `record_error`, as before.
+- **Size.** At most 2,000,000 bytes of JSON passes on; a bigger list, or a single page over that, fails the run with a `413`. Keep only the fields you need with a `transform` before the spool, and keep a map put in context small: it is copied into every request queued below it.
 
 > Spooling holds every spooled record in the run's storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
 
@@ -497,7 +508,7 @@ Each iteration runs once per record produced by the previous iteration that sati
 
 ### Pattern: spool then aggregate
 
-When a downstream transform needs the full set (not per-batch), use `spool` as a barrier:
+When a downstream transform needs a page and everything its `recurse` produced at once, use `spool`:
 
 ```json
 [
@@ -509,6 +520,28 @@ When a downstream transform needs the full set (not per-batch), use `spool` as a
     "config": { "expression": "$reduce($sortNodes(resources.`knowledge-base`.`page-content`, 'id', 'parent.id'), function($acc, $v) { $acc & $v.body.content }, '')" } }
 ]
 ```
+
+### Pattern: build a map from a whole list
+
+To look up records of one paginated list while you work through another, such as each ticket's assignee, wait for the whole first list with `wait_for_all_pages`, build the map in a `transform`, and put it in context:
+
+```json
+[
+  { "type": "request", "name": "list-users", "resource": "ticketing/users", "method": "list", "integrated_account_id": "{{args.integrated_account_id}}" },
+  { "type": "transform", "name": "stamp-users", "depends_on": "list-users",
+    "config": { "expression": "resources.ticketing.users.{ \"id\": $string(id), \"email\": emails[0].email }" } },
+  { "type": "spool", "name": "all-users", "depends_on": "stamp-users", "wait_for_all_pages": true },
+  { "type": "transform", "name": "users-index", "depends_on": "all-users",
+    "config": { "expression": "[{ \"email_by_id\": $merge(resources.ticketing.users.{ id: email }) }]" } },
+  { "type": "add_context", "name": "add-users", "depends_on": "users-index",
+    "config": { "expression": "{ \"email_by_id\": resources.ticketing.users.email_by_id }" } },
+  { "type": "request", "name": "list-tickets", "resource": "ticketing/tickets", "method": "list", "depends_on": "users-index", "integrated_account_id": "{{args.integrated_account_id}}" },
+  { "type": "transform", "name": "stamp-tickets", "depends_on": "list-tickets",
+    "config": { "expression": "resources.ticketing.tickets.{ \"id\": id, \"assignee_email\": $lookup($$.email_by_id, $string(assignees[0].id)) }" } }
+]
+```
+
+`users-index` returns one record, so `list-tickets` is queued once, after the last page of users, with every user in `email_by_id`. Without the flag it would be queued once per page of users, each time with only that page's users.
 
 ### Pattern: multi-destination fanout with conditional branches
 
