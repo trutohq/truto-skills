@@ -221,7 +221,7 @@ curl https://api.truto.one/integrated-account \
 | ---------------- | ------- | ----------------------- |
 | `tenant_id`      | string  | Filter by tenant        |
 | `environment_id` | uuid    | Filter by environment   |
-| `is_sandbox`     | boolean | Kept for older callers; sandbox accounts were removed on 2026-11-10 |
+| `is_sandbox`     | boolean | Kept for older callers; sandbox accounts can no longer be created (removed 2026-11-10) |
 
 
 ### Create an Integrated Account

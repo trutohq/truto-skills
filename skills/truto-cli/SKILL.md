@@ -64,7 +64,7 @@ truto upgrade --force      # re-download even if current
 The CLI uses API tokens. Authenticate with:
 
 ```bash
-# Browser (CLI 1.0.46+; asks for a profile name from 1.0.47): approve in the dashboard and the CLI saves a new token
+# Browser (CLI 1.0.46+; asks for a profile name from 1.0.47 unless you pass --profile-name): approve in the dashboard and the CLI saves a new token
 truto login
 truto login --no-browser                 # prints the sign-in URL, then asks for the code the dashboard shows
 truto login --environment-id <uuid>      # preselects the environment on the browser page (1.0.48+)
