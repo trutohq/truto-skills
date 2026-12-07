@@ -156,7 +156,7 @@ When the runtime evaluates a placeholder or expression for a node, the following
 | `id` | string | No | For `get`/`update`/`delete` methods, the record id. Often templated from a parent loop: `"{{drive_items.id}}"` |
 | `query` | object \| string | No | Query parameters passed to the API. Strings are evaluated as JSONata; objects have each value evaluated as a placeholder |
 | `body` | object \| string | No | Request body for `create`/`update`. Same rules as `query` |
-| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop-on-parent-records)) |
+| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop_on-parent-records)) |
 | `recurse` | object | No | Re-runs the request as long as `recurse.if` is truthy, merging `recurse.config` (typically `query` updates) into the next call. Used for hierarchical fetches (page tree, folder tree) |
 | `delete_tracking` | `"hard"` \| `"soft"` | No | When syncing to SuperQuery or a datastore, mark records that disappeared from the source as deleted (`soft`) or remove them (`hard`). Only valid for unified-API resources |
 | `delete_tracking_query` | object | No | Restricts which existing rows participate in delete tracking |
@@ -216,7 +216,7 @@ A `spool` node has no config. It is a **barrier**: it accumulates every batch pr
 }
 ```
 
-> Spooling holds records in Durable Object storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
+> Spooling holds every spooled record in the run's storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
 
 #### `get_state` / `update_state` / `delete_state` — persistent run state
 

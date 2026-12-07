@@ -8,7 +8,7 @@ This reference documents the full `integration.config` schema, the five supporte
 
 > **JSONata.** Several `integration.config` fields are JSONata expressions (auth header expressions, dynamic pagination, rate-limit detection, inbound webhook handling, error detection, custom action steps). For per-field scope variables and the function reference, see [truto-jsonata: Usage in Truto](../../truto-jsonata/references/usage-in-truto.md).
 
-> **Spec source of truth.** Every shape below is typed in [`openapi.yml`](https://github.com/trutohq/truto/blob/main/openapi.yml) (search for the `IntegrationConfig`, `IntegrationCredential`, `IntegrationResourceMethod`, `IntegrationPagination`, `IntegrationAuthorization`, `IntegrationWebhookConfig`, `IntegrationRateLimit`, and `IntegrationAction` components) and validated server-side against [`IntegrationConfigSchema`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts) on every `POST /integration` and `PATCH /integration/{id}`. The CLI's `truto integrations validate` consumes the same OpenAPI spec, so anything that passes locally will pass on create/update.
+> **Spec source of truth.** Every shape below is typed in Truto's public OpenAPI spec, [`openapi.yml`](https://api.truto.one/schema/openapi.yml) (search for the `IntegrationConfig`, `IntegrationCredential`, `IntegrationResourceMethod`, `IntegrationPagination`, `IntegrationAuthorization`, `IntegrationWebhookConfig`, `IntegrationRateLimit`, and `IntegrationAction` components) and validated server-side on every `POST /integration` and `PATCH /integration/{id}`. The CLI's `truto integrations validate` consumes the same OpenAPI spec, so anything that passes locally will pass on create/update.
 
 ---
 
@@ -98,7 +98,7 @@ After this, install the integration into one of your environments and connect a 
 
 ## The `integration.config` schema
 
-`integration.config` is a single JSON object stored on the `integration` row. The full typed shape is `IntegrationConfig` in [`openapi.yml`](https://github.com/trutohq/truto/blob/main/openapi.yml) and `IntegrationConfigSchema` in [`integrationSchema.ts:376–413`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts#L376). What follows is the field-by-field reference.
+`integration.config` is a single JSON object stored on the `integration` row. The full typed shape is `IntegrationConfig` in [`openapi.yml`](https://api.truto.one/schema/openapi.yml). What follows is the field-by-field reference.
 
 ### Top-level fields
 
@@ -139,7 +139,7 @@ The `credentials` field describes what the customer enters or grants in the Link
 
 > **Single vs. multi-format.** When an integration only supports one auth format, `credentials` is a single `IntegrationCredential` object. When it supports several (e.g. an integration that accepts either OAuth or a personal API key), `credentials` is a map keyed by format name: `{ "api_key": { ... }, "oauth2": { ... } }`. The customer picks one in the Link UI.
 
-For the per-format `config` shape (which fields go where), see the typed components in `openapi.yml` and the source schemas in [`integrationSchema.ts:73–239`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts#L73).
+For the per-format `config` shape (which fields go where), see the typed `Integration*Credential` components in [`openapi.yml`](https://api.truto.one/schema/openapi.yml).
 
 ### `api_key` (and `basic`)
 
@@ -234,11 +234,11 @@ The customer enters their `client_id` + `client_secret` in Link; Truto exchanges
 
 ### `oauth` (1.0a)
 
-Three-legged OAuth 1.0a — `requestTokenUrl` → `authorizeUrl` → `tokenUrl`. See [`IntegrationOAuthCredential`](https://github.com/trutohq/truto/blob/main/openapi.yml) for the full shape. Rare.
+Three-legged OAuth 1.0a — `requestTokenUrl` → `authorizeUrl` → `tokenUrl`. See [`IntegrationOAuthCredential`](https://api.truto.one/schema/openapi.yml) for the full shape. Rare.
 
 ### `keka_oauth`
 
-Vendor-specific composite of an OAuth client + an API key. See [`IntegrationKekaOAuthCredential`](https://github.com/trutohq/truto/blob/main/openapi.yml). Used by the Keka integration; you'd only define one if you're authoring a Keka-shaped vendor connector.
+Vendor-specific composite of an OAuth client + an API key. See [`IntegrationKekaOAuthCredential`](https://api.truto.one/schema/openapi.yml). Used by the Keka integration; you'd only define one if you're authoring a Keka-shaped vendor connector.
 
 ### Field shape — `IntegrationField`
 
@@ -302,7 +302,7 @@ The expression must return `{ url, requestOptions }` — the request to send. Fo
 
 ## Resources & methods
 
-`resources` is a two-level map: outer key is the resource name (`contacts`, `deals`, `tickets`), inner key is the method name (`list`, `get`, `create`, `update`, `delete`, plus any custom method like `merge`, `archive`, `bulk_create`). Each leaf is an `IntegrationResourceMethod` — typed in `openapi.yml` and mirroring [`ResourceMethodSchema`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts#L296) (~30 fields).
+`resources` is a two-level map: outer key is the resource name (`contacts`, `deals`, `tickets`), inner key is the method name (`list`, `get`, `create`, `update`, `delete`, plus any custom method like `merge`, `archive`, `bulk_create`). Each leaf is an `IntegrationResourceMethod` — typed in [`openapi.yml`](https://api.truto.one/schema/openapi.yml) (~30 fields).
 
 The full per-method field set:
 
@@ -473,7 +473,7 @@ Backtick-quote header names with hyphens in JSONata: `` headers.`retry-after` ``
 }
 ```
 
-Common `format` values: `hmac`, `basic`, `jwt`, `clerk`, plus a handful of vendor-specific ones. The `config` shape is `IntegrationWebhookSignatureVerificationConfig` — the typed fields cover the union of every strategy:
+Common `format` values: `hmac`, `basic`, `jwt`, `clerk`, plus a handful of vendor-specific ones. The shape is `IntegrationWebhookSignatureVerification` — the typed `config` fields cover the union of every strategy:
 
 | Field | Used by |
 |---|---|
@@ -540,7 +540,7 @@ Each step in `steps` is an `IntegrationActionStep` with a `type` and a `config`.
 | `get_context` | Read from the running step context. |
 | `form` | Pause and ask the connected user to fill a form (the `post_connect_user_form` hook). `config` is a fields array. |
 
-Steps run sequentially with a shared context; a `transform` step's output becomes available to the next `request`'s body / query templating. The full per-type `config` union is in [`integrationSchema.ts:330–346`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts#L330).
+Steps run sequentially with a shared context; a `transform` step's output becomes available to the next `request`'s body / query templating. The per-type `config` is described on `IntegrationActionStep` in [`openapi.yml`](https://api.truto.one/schema/openapi.yml).
 
 ### Example — `post_install` that fetches company info
 
@@ -859,7 +859,7 @@ curl -X POST "https://api.truto.one/integration" \
   -d "$(jq -c '{name:"acme-crm", category:"crm", config:.}' acme-crm.json)"
 ```
 
-The request body's `config` object must satisfy the `IntegrationConfig` component in [`openapi.yml`](https://github.com/trutohq/truto/blob/main/openapi.yml) — anything `truto integrations validate` accepts will round-trip cleanly.
+The request body's `config` object must satisfy the `IntegrationConfig` component in [`openapi.yml`](https://api.truto.one/schema/openapi.yml) — anything `truto integrations validate` accepts will round-trip cleanly.
 
 ---
 
@@ -873,5 +873,4 @@ The request body's `config` object must satisfy the `IntegrationConfig` componen
 - **[Integrated Account Context](./integrated-account-context.md)** — what's in the `context` object that `{{context.*}}` and JSONata expressions can read.
 - **[truto-jsonata: Usage in Truto](../../truto-jsonata/references/usage-in-truto.md)** — per-field JSONata scope tables for every field in this reference that takes a JSONata expression.
 - **[Truto CLI: Admin Commands → Integrations](../../truto-cli/references/admin-commands.md#integrations-truto-integrations)** — the complete `truto integrations` command surface, including `init` / `validate` / `tools` / `unified-apis`.
-- **OpenAPI components** in [`openapi.yml`](https://github.com/trutohq/truto/blob/main/openapi.yml): `IntegrationConfig`, `IntegrationCredential`, `IntegrationApiKeyCredential`, `IntegrationOAuth2Credential`, `IntegrationOAuth2ClientCredential`, `IntegrationKekaOAuthCredential`, `IntegrationOAuthCredential`, `IntegrationField`, `IntegrationAuthorization`, `IntegrationResourceMethod`, `IntegrationResourceMethodExample`, `IntegrationPagination`, `IntegrationRateLimit`, `IntegrationWebhookConfig`, `IntegrationWebhookSignatureVerificationConfig`, `IntegrationAction`, `IntegrationActionStep`.
-- **Source schemas** in [`integrationSchema.ts`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts): `IntegrationConfigSchema` (line 376), per-credential schemas (lines 73–239), `ResourceMethodSchema` (296), `PaginationSchema` (241), `WebhookSchema` (253), `RateLimitSchema` (277), `AuthorizationSchema` (291), `IntegrationActionSchema` (342), `IntegrationActionStepSchema` (330).
+- **OpenAPI components** in [`openapi.yml`](https://api.truto.one/schema/openapi.yml): `IntegrationConfig`, `IntegrationCredential`, `IntegrationApiKeyCredential`, `IntegrationOAuth2Credential`, `IntegrationOAuth2ClientCredential`, `IntegrationKekaOAuthCredential`, `IntegrationOAuthCredential`, `IntegrationField`, `IntegrationAuthorization`, `IntegrationResourceMethod`, `IntegrationResourceMethodExample`, `IntegrationPagination`, `IntegrationRateLimit`, `IntegrationWebhookConfig`, `IntegrationWebhookSignatureVerification`, `IntegrationAction`, `IntegrationActionStep`.

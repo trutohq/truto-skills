@@ -1,6 +1,6 @@
 # P4 · Debug a Sync Job
 
-**Use this when** a sync job run failed, is stuck, is rate-limited, or completed but the destination didn't receive data. Every runtime (V1–V4) is Durable-Object / alarm-driven, with the same run states and a stuck threshold — so "is it actually broken, or just working slowly / waiting?" is the question that saves you from a destructive over-correction. Most of this playbook is identical across versions; **[detect the version first](#step-1--which-runtime-version)** and mind the per-version callouts.
+**Use this when** a sync job run failed, is stuck, is rate-limited, or completed but the destination didn't receive data. Every runtime (V1–V4) runs in the background, with the same run states and a stuck threshold — so "is it actually broken, or just working slowly / waiting?" is the question that saves you from a destructive over-correction. Most of this playbook is identical across versions; **[detect the version first](#step-1--which-runtime-version)** and mind the per-version callouts.
 
 > Judgment, not a script — apply [the adaptive contract](../SKILL.md#the-adaptive-contract). Some states (`rate_limited`, an in-progress run) self-heal and need **no action**. Confirm the state before touching anything; a reflexive restart is the classic mistake here.
 
@@ -43,7 +43,7 @@ A run is one of six states. Two of them (`running`, `rate_limited`) are *in prog
 
 1. **The run.** `GET /sync-job-run/{id}`, or discover the bad run with `GET /sync-job-run?sync_job_id=…&status=failed` (confirm exact filters with `describe_api_operation`; project with `jsonata`). Read: `status`, `resource_stats` (free-form per-resource progress — typically `fetched`/`persisted` counts per resource/method; this is your "where did it stop"), `error_handling` (`fail_fast` | `ignore` | `batch`), `ignore_previous_run`, `mutex_key`, `state_key`.
 2. **The job shape**, if you need the resource DAG: `GET /sync-job/{id}` — the `resources[]` nodes and their dependencies.
-3. **Run logs — where a failed run's reason actually lives.** The run row carries `status`/`resource_stats` but **not** why it failed; the error is emitted to the Durable-Object logs. `GET /log` with `log_type: "rapid_bridge"`, filtered by `sync_job_run_id` (and `sync_job_run_event` to focus on a phase, e.g. `record_error` / `failed`). Read: `status`, `num_records`, `resource`, `retry_after`, `retry_count`, `logs[]` ([`/log` quick-map](./error-and-evidence-model.md#the-log-quick-map)). (Transform / `add_context` JSONata errors only appear here if that node had `debug: true`.)
+3. **Run logs — where a failed run's reason actually lives.** The run row carries `status`/`resource_stats` but **not** why it failed; the error is emitted to the run's logs. `GET /log` with `log_type: "rapid_bridge"`, filtered by `sync_job_run_id` (and `sync_job_run_event` to focus on a phase, e.g. `record_error` / `failed`). Read: `status`, `num_records`, `resource`, `retry_after`, `retry_count`, `logs[]` ([`/log` quick-map](./error-and-evidence-model.md#the-log-quick-map)). (Transform / `add_context` JSONata errors only appear here if that node had `debug: true`.)
 4. **Missed schedules.** If the run never even started, the cron may not have fired: `GET /log` with `log_type: "sync_job_cron_trigger"` — filterable by `environment_id` only, so fetch the env's cron fires and match `entity_id` (the sync-job id) on the entries yourself.
 
 ## Branch on status
@@ -71,9 +71,9 @@ If `num_records > 0` but nothing arrived, the fault is the destination leg, not 
 
 ## Stuck runs are a platform concern
 
-The stuck threshold is **5 minutes** of no progress for an in-progress run (`STUCK_SYNC_JOB_RUN_MINUTES`). Below that, a slow run is just a slow run.
+The stuck threshold is **5 minutes** of no progress for an in-progress run. Below that, a slow run is just a slow run.
 
-Recovering a genuinely-stuck run is a **platform/admin** matter, not an assistant action. A platform admin path (`/admin/sync-job/restart-stuck`) exists that recovers stuck rows — it restarts stuck `created` runs and resumes or restarts stuck `running` / `rate_limited` runs — and it sits on the `/admin` surface, outside your meta-tools (it isn't in the API catalog you can call). So **surface the stuck run for escalation; don't reflexively restart**, and never reach for `ignore_previous_run` as a workaround (see anti-patterns).
+Recovering a genuinely-stuck run is a **platform/admin** matter, not an assistant action. Truto staff have a recovery path that restarts stuck `created` runs and resumes or restarts stuck `running` / `rate_limited` runs; it is outside your meta-tools (it isn't in the API catalog you can call). So **surface the stuck run for escalation; don't reflexively restart**, and never reach for `ignore_previous_run` as a workaround (see anti-patterns).
 
 ## Skip / Stop
 

@@ -41,7 +41,7 @@ truto integrations delete <id>
 
 **Create fields:** `name` (required), `config` (JSON, required), `category`
 
-**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. A CLI release that includes trutohq/truto#2434 refuses a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
+**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. CLI 1.0.45 and later refuse a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
 
 `sharing` and `is_beta` need `--publish` (and the version, like any update): a body that would change either from its live value is refused (exit 1, nothing sent) unless `--publish` is given; sending back the value already live needs nothing. With several `--stdin` records (each sent to the same `<id>`), each is checked just before its own PATCH: a record refused after earlier ones were sent stops the run with exit 2 and names how many were sent.
 
@@ -197,7 +197,7 @@ curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"tenant_id":"acme-corp"}'
 
-# Or delete a specific list of account UUIDs (max 99 per request due to D1 parameter limit)
+# Or delete a specific list of account UUIDs (max 99 per request)
 curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"ids":["79a39d69-e27e-49cb-b9a9-79f5eea7aa26","0c74a4ad-7b8e-4f3a-9c1d-2e4f5a6b7c8d"]}'

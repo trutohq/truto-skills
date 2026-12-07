@@ -47,7 +47,7 @@ truto login --token $env:TRUTO_API_TOKEN
 truto profiles set-key anthropic                # interactive, masked (default LLM provider)
 truto profiles set-key fireworks                # interactive, masked (optional LLM provider)
 truto profiles set-key firecrawl sk-...         # non-interactive (web crawl + Fireworks web tools)
-truto profiles set integrationConfigDir /path/to/truto/src/integration/integrationConfig
+truto profiles set integrationConfigDir /path/to/integration-configs
 ```
 
 | Key | Purpose | Without it |
