@@ -1,6 +1,6 @@
 # Datastores
 
-Datastores are external storage destinations for sync job output. Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone. The MongoDB Data API type (`mongo_data_api`) was removed because MongoDB ended the Atlas Data API: a stored one still lists and reads, but can't be created, edited or tested. A `qdrant` datastore answers `400` "qdrant datastores are not available on this deployment" on create, update and test.
+Datastores are external storage destinations for sync job output. Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone. The MongoDB Data API type (`mongo_data_api`) was removed because MongoDB ended the Atlas Data API: a stored one still lists and reads, but can't be created, edited or tested. A `qdrant` datastore answers `400` "qdrant datastores are not available on this deployment" on create, test, and an update that keeps the type.
 
 ## Endpoints
 
