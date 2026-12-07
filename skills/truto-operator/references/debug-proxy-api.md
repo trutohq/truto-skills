@@ -24,7 +24,6 @@
 | `401` (with `truto_is_remote_error`) or any entry with `integrated_account_needs_reauth: true` | Provider rejected the connection's credentials | [P6](./diagnose-integrated-account.md) — end-user reconnect |
 | `403` with `missing_scopes` | OAuth scope gap for that resource/method | [P6](./diagnose-integrated-account.md) — reconnect **with the added scopes** |
 | `404` | Wrong resource name/casing, or the account/env isn't visible to your token | Re-check `get_capabilities`; fix the name; confirm the target |
-| `405` | The account is a **sandbox** — sandboxes are read-only and reject `POST`/`PATCH`/`DELETE` | Use a non-sandbox account to write |
 | `429` | Rate limit — Truto tiers (token 500/10s, account 50/10s) or a provider 429 with its own `Retry-After` | Back off per `Retry-After`; this self-resolves ([Rate limits](./error-and-evidence-model.md#rate-limits)) |
 | `5xx` **without** `truto_is_remote_error` | Truto-side — Truto couldn't process/reach the provider | Retry with backoff |
 | `5xx` **with** `truto_is_remote_error` | The provider is failing | Treat as a flaky upstream — backoff, capped; not a Truto bug |

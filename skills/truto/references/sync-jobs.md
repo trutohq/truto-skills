@@ -1,6 +1,6 @@
 # Sync Jobs
 
-A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Qdrant / MongoDB, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
+A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
 
 > **This reference covers V4 (`default_runtime_version: 4`) — the current runtime, and what every *new* sync job should use.** Older jobs may still run on V1–V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version` first — the config shape and available node types differ by version. To operate/debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
 
@@ -58,7 +58,7 @@ curl -X POST https://api.truto.one/sync-job \
 | `default_runtime_version` | number | No | **Set to `4` explicitly.** If you omit it, `POST /sync-job` stamps a legacy default (currently `3`; the create schema's own default is `2`) — so a job created without this field will **not** be V4. Always set it. |
 | `args_schema` | object | No | JSON-Schema-like definition of `args` (see [Args Schema](#args-schema)) |
 | `args_validation` | string | No | JSONata expression evaluated against `args` to gate the run (see [Args Validation](#args-validation)) |
-| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs with the same `mutex_key` cannot execute concurrently |
+| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs of the same sync job with the same `mutex_key` cannot execute concurrently |
 | `state_key` | string \| null | No | Placeholder-templated key. Namespaces the persistent state used by `get_state` / `update_state` / `delete_state` |
 | `resources` | array | No | The pipeline DAG (see [Designing the Resource Graph](#designing-the-resource-graph)) |
 
@@ -108,7 +108,7 @@ Every node has these common fields:
 V4 has **two** ways to compute values, and they behave differently:
 
 - **`{{...}}` placeholders** ([@truto/replace-placeholders](https://www.npmjs.com/package/@truto/replace-placeholders)) — used in node fields like `resource.id`, `query.*`, `body.*`, `integrated_account_id`, `config.id`, `config.config.*`. They support type casts (`{{x:int}}`, `{{x:bool}}`, `{{x:json}}`, `{{x:str}}`, `{{x:any}}`), fallbacks (`{{a|b}}`), defaults (`{{a?:default}}`), and ignoring missing values (`{{x:undefined}}`).
-- **JSONata expressions** — used in `transform.config.expression`, `add_context.config.expression`, `update_state.config.value_expression`, `args_validation`, `run_if`, and any field documented as "JSONata". Supports the full [JSONata](https://jsonata.org) language plus Truto's [`@truto/truto-jsonata`](https://www.npmjs.com/package/@truto/truto-jsonata) extensions (`$sortNodes`, `$teeStream`, `$jsonToParquet`, `$parseDocument`, `$generateEmbeddings*`, `$recursiveCharacterTextSplitter`, `$dtFromIso`, `$firstNonEmpty`, etc.).
+- **JSONata expressions** — used in `transform.config.expression`, `add_context.config.expression`, `update_state.config.value_expression`, `args_validation`, `run_if`, and any field documented as "JSONata". Supports the full [JSONata](https://jsonata.org) language plus the extensions in [Truto JSONata 2.1.1](https://github.com/trutohq/truto-jsonata/blob/c19001edcf334ff684256198b7131e6400e1ae50/README.md#custom-functions) (the version Truto runs), such as `$sortNodes`, `$teeStream`, `$jsonToParquet`, `$parseDocument`, `$generateEmbeddings*`, `$recursiveCharacterTextSplitter`, `$dtFromIso`, `$firstNonEmpty`.
 
 You can also pass a JSONata expression directly to `request.query` by giving it as a **string** (instead of an object). The string is evaluated with the full context.
 
@@ -156,7 +156,7 @@ When the runtime evaluates a placeholder or expression for a node, the following
 | `id` | string | No | For `get`/`update`/`delete` methods, the record id. Often templated from a parent loop: `"{{drive_items.id}}"` |
 | `query` | object \| string | No | Query parameters passed to the API. Strings are evaluated as JSONata; objects have each value evaluated as a placeholder |
 | `body` | object \| string | No | Request body for `create`/`update`. Same rules as `query` |
-| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop-on-parent-records)) |
+| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop_on-parent-records)) |
 | `recurse` | object | No | Re-runs the request as long as `recurse.if` is truthy, merging `recurse.config` (typically `query` updates) into the next call. Used for hierarchical fetches (page tree, folder tree) |
 | `delete_tracking` | `"hard"` \| `"soft"` | No | When syncing to SuperQuery or a datastore, mark records that disappeared from the source as deleted (`soft`) or remove them (`hard`). Only valid for unified-API resources |
 | `delete_tracking_query` | object | No | Restricts which existing rows participate in delete tracking |
@@ -216,7 +216,7 @@ A `spool` node has no config. It is a **barrier**: it accumulates every batch pr
 }
 ```
 
-> Spooling holds records in Durable Object storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
+> Spooling holds every spooled record in the run's storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
 
 #### `get_state` / `update_state` / `delete_state` — persistent run state
 
@@ -320,7 +320,7 @@ The webhook receives a payload of `{ resource, records, meta, retryAfter? }`. Re
 
 | Field | Description |
 |-------|-------------|
-| `method` | The datastore method to call. For S3/GCS: `uploadObject`. For Qdrant: `upsertPoints`. For MongoDB: `insertMany`, `update`, `deleteMany`. The exact set depends on the datastore type |
+| `method` | The datastore method to call. For S3/GCS/Azure Blob Storage: `uploadObject`. For Postgres: `insertRows`, `upsertRows`, `deleteRows`. For BigQuery and Snowflake: `insertRows`. For Pinecone: `upsert`, `upsertDocuments`. The exact set depends on the datastore type |
 | `config.id` | Datastore id (created via `/datastore`) |
 | `config.config` | Method-specific arguments. Each value is placeholder-templated against the destination context (`args`, `payload`, all `add_context` keys, the integrated-account context fields) |
 

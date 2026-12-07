@@ -92,7 +92,6 @@ curl -X POST "https://api.truto.one/proxy/files?integrated_account_id=$ACCOUNT_I
 
 ### Gotchas
 
-- Sandbox integrated accounts cannot make write operations (POST, PATCH, DELETE return `405`).
 - Query parameters are forwarded to the native API, including `integrated_account_id` — the provider may ignore unknown params.
 - The `resource` name must match the native API's resource naming (case-sensitive for some providers).
 - No `/meta` endpoints for proxy API — refer to the provider's documentation.
@@ -142,14 +141,14 @@ There are two ways to extend an integration with non-CRUD endpoints. Pick whiche
 
 | Pattern | Defined in | Called via | When to use |
 |---|---|---|---|
-| **Registered custom method on a proxy resource** | `integration.config.resources.{resource}.{methodName}` (a `ResourceMethodSchema`) | `POST /proxy/{resource}/{methodName}?integrated_account_id=…` | The endpoint is part of an existing resource family (e.g. `contacts.merge`, `deals.bulk_update`) and you want a stable, named, callable surface that's the same for every integrated account. |
+| **Registered custom method on a proxy resource** | `integration.config.resources.{resource}.{methodName}` (an `IntegrationResourceMethod`) | `POST /proxy/{resource}/{methodName}?integrated_account_id=…` | The endpoint is part of an existing resource family (e.g. `contacts.merge`, `deals.bulk_update`) and you want a stable, named, callable surface that's the same for every integrated account. |
 | **Ad-hoc custom path** | Nothing — the integration's base URL + auth are reused | `ANY /custom/{path}?integrated_account_id=…` (optionally with `methodConfig` in the body) | The endpoint is one-off, experimental, or fully driven by the caller (e.g. hitting an arbitrary REST path the integration exposes, or running a JSONata-shaped request decided at call time). |
 
 Both share the same plumbing: the integration's authorization (bearer/basic/header), `base_url`, integration-level `headers` and `query`, rate limiting, and credential refresh are all applied automatically. You're only describing the *call*, not the auth.
 
 ### Pattern 1 — Register a Custom Method on a Proxy Resource
 
-Add a new key under the resource's method record. The key can be any string that's not one of `list`, `get`, `create`, `update`, `delete`. The value is the same `ResourceMethodSchema` used for standard CRUD methods.
+Add a new key under the resource's method record. The key can be any string that's not one of `list`, `get`, `create`, `update`, `delete`. The value is the same `IntegrationResourceMethod` used for standard CRUD methods.
 
 Minimal example — a `merge` method on `contacts`:
 
@@ -180,7 +179,7 @@ curl -X POST "https://api.truto.one/proxy/contacts/merge?integrated_account_id=$
   -d '{"primary_id": "123", "merge_with_ids": ["456", "789"]}'
 ```
 
-Useful `ResourceMethodSchema` fields when authoring custom methods (full set is in [`integrationSchema.ts`](https://github.com/trutohq/truto/blob/main/src/integration/integrationSchema.ts) → `ResourceMethodSchema`):
+Useful `IntegrationResourceMethod` fields when authoring custom methods (full set is the `IntegrationResourceMethod` component in [`openapi.yml`](https://api.truto.one/schema/openapi.yml)):
 
 | Field | Purpose |
 |---|---|
@@ -202,7 +201,6 @@ Useful `ResourceMethodSchema` fields when authoring custom methods (full set is 
 
 Authoring tips:
 
-- **Sandbox accounts can't call write methods.** Custom methods on proxy resources go through the same sandbox guard as `POST /proxy/...` — they return `405` for sandbox accounts.
 - **Idempotency.** `POST /proxy/{resource}/{method}` honors the `Idempotency-Key` header (keyed by `integrated_account_id` + path + key), so you can safely retry mutating custom methods.
 - **Use `tool_tags` to surface the method.** Resource-level (e.g. `"contacts": ["write", "bulk"]`) tags every method on that resource. Method-level (e.g. `"contacts.merge": ["bulk"]`) is unioned onto that method only — useful when one action is destructive or special-cased for MCP `config.tags` filters.
 - **Store nothing.** Like CRUD methods, custom methods are stateless — they're a description of *how to call* the upstream, nothing more.
@@ -211,7 +209,7 @@ Authoring tips:
 
 The `/custom/{path}` route forwards `{path}` to the integration's base URL using its credentials, with no need to register anything in `integration.config.resources`. For one-off calls or when the path is decided at call time, this is the simplest option.
 
-For more control, the **request body** can include a top-level `methodConfig` field shaped like a `ResourceMethodSchema`. When present, it is used as the resource-method config for that single call — so callers can override the verb, path, body shape, query params, headers, response path, error expression, etc., per request:
+For more control, the **request body** can include a top-level `methodConfig` field shaped like an `IntegrationResourceMethod`. When present, it is used as the resource-method config for that single call — so callers can override the verb, path, body shape, query params, headers, response path, error expression, etc., per request:
 
 ```bash
 curl -X POST "https://api.truto.one/custom/v1/reports/run?integrated_account_id=$ACCOUNT_ID" \

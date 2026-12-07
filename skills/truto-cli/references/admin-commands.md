@@ -41,7 +41,7 @@ truto integrations delete <id>
 
 **Create fields:** `name` (required), `config` (JSON, required), `category`
 
-**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. A CLI release that includes trutohq/truto#2434 refuses a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
+**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. CLI 1.0.45 and later refuse a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
 
 `sharing` and `is_beta` need `--publish` (and the version, like any update): a body that would change either from its live value is refused (exit 1, nothing sent) unless `--publish` is given; sending back the value already live needs nothing. With several `--stdin` records (each sent to the same `<id>`), each is checked just before its own PATCH: a record refused after earlier ones were sent stops the run with exit 2 and names how many were sent.
 
@@ -84,7 +84,6 @@ Live tenant connections to integrations. **Full CRUD.**
 ```bash
 truto accounts list
 truto accounts list --tenant-id <tid>
-truto accounts list --is-sandbox true
 truto accounts list --integration-name hubspot                       # filter by integration slug
 truto accounts list --status needs_reauth                            # filter by lifecycle status
 truto accounts list --integration-name front --status active         # combine filters
@@ -102,7 +101,6 @@ truto accounts delete <id>
 | Flag                              | API param              | Notes                                                                                                       |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `--tenant-id <tid>`               | `tenant_id`            | Filter by [tenant](../../truto/references/core-resources.md#tenants) id.                                       |
-| `--is-sandbox <bool>`             | `is_sandbox`           | `true` / `false`.                                                                                           |
 | `--integration-name <slug>`       | `integration.name`     | Integration slug, e.g. `hubspot`, `salesforce`, `front`. Also accepts the dotted form `--integration.name`. |
 | `--status <state>`                | `status`               | One of `active`, `connecting`, `post_install_error`, `validation_error`, `needs_reauth`.                    |
 | `--features-super-query <region>` | `features.super_query` | SuperQuery region: `apac` or `wnam`. Also accepts `--features.super_query`.                                 |
@@ -124,7 +122,7 @@ For broader `jq` shaping recipes (group-by, fall-back labels, manual pagination 
 # Quick summary — "what is this account?" in one call
 truto accounts identify <id> -o json
 # Returns: id, tenant_id, integration_name, integration_label, status,
-#          authentication_method, is_sandbox, created_at, plus connection
+#          authentication_method, created_at, plus connection
 #          hint fields (subdomain, domain, site_url, etc.) when present.
 
 # Compact get — only list-view columns
@@ -197,7 +195,7 @@ curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"tenant_id":"acme-corp"}'
 
-# Or delete a specific list of account UUIDs (max 99 per request due to D1 parameter limit)
+# Or delete a specific list of account UUIDs (max 99 per request)
 curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"ids":["79a39d69-e27e-49cb-b9a9-79f5eea7aa26","0c74a4ad-7b8e-4f3a-9c1d-2e4f5a6b7c8d"]}'
@@ -555,18 +553,20 @@ truto mcp-tokens delete <account-id> <token-id> [-f]
 
 ### Datastores (`truto datastores`)
 
-External storage connections: S3, GCS, MongoDB, Qdrant, PostgreSQL. **Full CRUD.**
+External storage connections: S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone. **Full CRUD.**
 
 ```bash
 truto datastores list
 truto datastores get <id>
 truto datastores create -b '{"label":"my-bucket","type":"s3","config":{...}}'
 truto datastores update <id> -b '{"label":"Renamed Store","config":{...}}'
-truto datastores test <id>    # test the connection
+truto datastores test <id>    # object stores only (see below)
 truto datastores delete <id>
 ```
 
 **Create fields:** `label` (required), `type` (required), `config` (JSON, required)
+
+`datastores test` calls `POST /datastore/:id/test/listObjects`, which only object stores have. For Postgres, BigQuery, Snowflake and Pinecone, call `POST /datastore/:id/test/testConnection` instead.
 
 ### Daemons (`truto daemons`)
 

@@ -221,7 +221,7 @@ curl https://api.truto.one/integrated-account \
 | ---------------- | ------- | ----------------------- |
 | `tenant_id`      | string  | Filter by tenant        |
 | `environment_id` | uuid    | Filter by environment   |
-| `is_sandbox`     | boolean | Filter sandbox accounts |
+| `is_sandbox`     | boolean | Kept for older callers; sandbox accounts can no longer be created (removed 2026-11-10) |
 
 
 ### Create an Integrated Account
@@ -259,7 +259,6 @@ curl -X POST https://api.truto.one/integrated-account \
 | `tenant_id`      | string   | Soft reference to the [Tenant](#tenants) that owns this account (no DB foreign key) |
 | `environment_id` | uuid     | Parent environment                |
 | `status`         | string   | Connection status                 |
-| `is_sandbox`     | boolean  | Whether this is a sandbox account |
 | `integration`    | object   | Associated integration details    |
 | `context`        | object   | Account context (credentials redacted — see [Integrated Account Context](./integrated-account-context.md)) |
 | `created_at`     | datetime | Creation timestamp                |
@@ -277,7 +276,6 @@ curl -X POST https://api.truto.one/integrated-account \
   "environment_id": "9c2e...",
   "environment_integration_id": "ee11...",
   "status": "active",
-  "is_sandbox": false,
   "authentication_method": "oauth2",
   "region": "wnam",
   "context": {
@@ -295,7 +293,7 @@ curl -X POST https://api.truto.one/integrated-account \
 }
 ```
 
-`GET /integrated-account` uses the standard list envelope. `POST /integrated-account/bulk-delete` returns `{ "matched_count": N, "deleted_count": N }` — supply exactly one of `{"ids":[...]}` (max 99 UUIDs per request due to D1's 100-parameter limit) or `{"tenant_id":"..."}` (max 1000 accounts per request) in the body. `POST /integrated-account/refresh-credentials` returns `{ "success": true }`.
+`GET /integrated-account` uses the standard list envelope. `POST /integrated-account/bulk-delete` returns `{ "matched_count": N, "deleted_count": N }` — supply exactly one of `{"ids":[...]}` (max 99 UUIDs per request) or `{"tenant_id":"..."}` (max 1000 accounts per request) in the body. `POST /integrated-account/refresh-credentials` returns `{ "success": true }`.
 
 
 ### MCP Server Tokens
@@ -307,7 +305,6 @@ MCP tokens are scoped to a single integrated account and provide MCP protocol ac
 - Credentials are stripped from list/get responses for security.
 - The `region` field cannot be changed after creation.
 - On PATCH, a stored `context.oauth` is kept; an incoming `context.oauth` is ignored.
-- Sandbox accounts cannot make write operations via unified API.
 - `tenant_id` references a [Tenant](#tenants) row (soft link — no FK). If the value doesn't match an existing tenant and is a valid tenant ID (1–255 characters, no control characters, no leading or trailing whitespace, not `.` or `..`), Truto auto-creates the tenant when the integrated account is created. Values that fail those rules still work as strings on the account but skip tenant materialization.
 
 ---

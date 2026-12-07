@@ -623,7 +623,7 @@ $xmlToJs(response.body).Envelope.Body.GetUserResponse.User.{ "id": _attributes.i
 $jsToXml({ "Envelope": { "_attributes": { "xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/" }, "Body": { "CreateUser": { "Name": body.name, "Email": body.email } } } })
 ```
 
-**Sync Job V4 — `transform.config.expression`** — convert a batch of records to a Parquet `ArrayBuffer` so a downstream object-storage destination (S3, GCS, R2) writes one Parquet file per batch:
+**Sync Job V4 — `transform.config.expression`** — convert a batch of records to a Parquet `ArrayBuffer` so a downstream object-storage destination (S3, GCS, or R2 as `s3` with `base_url`) writes one Parquet file per batch:
 
 ```
 $jsonToParquet(resources.crm.contacts, { "codec": "SNAPPY" })

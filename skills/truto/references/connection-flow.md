@@ -72,7 +72,6 @@ All `integrated_account:*` events deliver a payload with this shape (credentials
     "environment_id": "9c2e...",
     "environment_integration_id": "ee11...",
     "status": "active",
-    "is_sandbox": false,
     "authentication_method": "oauth2",
     "region": "wnam",
     "context": {

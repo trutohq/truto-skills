@@ -56,8 +56,8 @@ truto login --token $env:TRUTO_API_TOKEN
 truto profiles set-key anthropic                 # selected provider; interactive, masked
 # Or: truto profiles set-key fireworks
 truto profiles set-key firecrawl                  # crawling or Fireworks web tools
-truto profiles set unifiedMappingDir /path/to/truto/src/unified-model/mappings
-truto profiles set integrationConfigDir /path/to/truto/src/integration/integrationConfig
+truto profiles set unifiedMappingDir /path/to/unified-mapping-corpus
+truto profiles set integrationConfigDir /path/to/integration-configs
 ```
 
 | Key | Purpose | Without it |

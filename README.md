@@ -13,7 +13,7 @@ Add this repo as a plugin marketplace, then install the plugin:
 /plugin install truto@truto-skills
 ```
 
-Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-api-conventions`, and `truto:truto-quickstart`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
+Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-unified-mappings`, `truto:truto-api-conventions`, and `truto:truto-quickstart`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
 
 ### Cursor
 
@@ -74,7 +74,7 @@ Truto is a unified API platform that lets you integrate with 200+ third-party to
 
 - [Truto Documentation](https://truto.one/docs)
 - [Truto Dashboard](https://app.truto.one)
-- [API Reference](https://truto.one/docs/api-reference)
+- [API Reference](https://truto.one/docs/api-reference/overview/introduction)
 - [Truto Website](https://truto.one)
 
 ## Changelog
