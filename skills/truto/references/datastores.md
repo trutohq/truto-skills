@@ -60,7 +60,7 @@ curl -X POST https://api.truto.one/datastore \
 | `bucket` | string | S3 bucket name |
 | `base_url` | string | Optional custom endpoint |
 
-**Qdrant:**
+**Qdrant** (unavailable: create, test and update answer `400`):
 
 | Field | Type | Description |
 |-------|------|-------------|
