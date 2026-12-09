@@ -329,7 +329,7 @@ The full per-method field set:
 | `ignore_credentials_on_redirect` | boolean | Strip `Authorization` when the upstream issues a cross-host redirect. |
 | `api_response_format` | string | Override the response parser (e.g. `xml`, `text`). |
 | `throw_error_on_parse_error` | boolean \| null | Fail loudly on unparseable responses vs. return a structured error. |
-| `error_expression` | string \| null | JSONata expression that returns a truthy error message for non-error 2xx responses. |
+| `error_expression` | string \| null | JSONata expression run on every response of this method. It returns nothing for a success and `{ "status": <400-599>, "message": <text> }` for an error, a 2xx that carries an error included. Overrides the integration-wide one. |
 | `description` | string | Human-readable description used in MCP tool listings. |
 | `api_documentation_url` | string | URL to the upstream vendor's docs for this method. |
 | `scopes` | string[] | OAuth scopes required to call this method. |
