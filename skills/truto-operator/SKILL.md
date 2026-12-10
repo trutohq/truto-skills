@@ -53,13 +53,13 @@ Check this before you debug any `402` or `429`. A plan limit is not a bug, and a
 | `429` `truto_app_call_limit` | Free calls on Truto's Google or QuickBooks app used; never resets | Add a card, or use your own OAuth app |
 | `402` `unified_add_on_required` | A catalog unified API needs the Pro add-on (30-day trial on Free) | Use the Proxy API (every plan), or turn on Pro |
 | `402` `add_on_required` | Another Pro feature (datastore sync, log streaming, SSO, your own key store, custom unified models) | Turn on Pro |
-| `429` `plan_api_rate_limit` | More than 250 API requests in 10 s across the team | Wait `Retry-After` (10), then retry |
-| `429` `plan_daily_limit` | Daily cap on sync runs, workflow runs or webhook deliveries | Wait for `resets_at` (00:00 UTC) |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
+| `429` `plan_daily_limit` | Daily cap on sync runs, workflow runs, daemon job runs or webhook deliveries | Wait for `resets_at` (00:00 UTC) |
 | `429` `plan_concurrent_sync_runs` | Too many sync runs at once | Wait `Retry-After` (60) or for running syncs to finish |
 | `400` `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`); does not reset | Delete one, or contact support@truto.one |
 | `402` `billing_restricted` or `truto_app_balance_empty` | Unpaid balance | The person updates the card in Settings > Billing |
 
-What counts as a call: each request Truto sends to an app that the app answers with a 2xx. A unified call, MCP tool call or sync run that sends 3 requests is 3 calls. Token refreshes, connecting an account and inbound webhooks are free. Do not loop a failing call: fix the cause first. Before you start a big read, sync or test run on a Free team, warn the person that it spends the 25,000 monthly calls. You cannot read or change billing: `/billing/*` answers `403` to an API token. Send the person to https://app.truto.one/settings/billing. The full code table is in the [Error & evidence model](./references/error-and-evidence-model.md#plan-limit-errors).
+What counts as a call: each request Truto sends to an app that the app answers with a 2xx. A unified call, MCP tool call or sync run that sends 3 requests is 3 calls. Token refreshes, connecting an account and inbound webhooks are free. Do not loop a failing call: fix the cause first. Before you start a big read, sync or test run on a Free team, warn the person that it spends the 25,000 monthly calls. You call as the person's dashboard session, so `/billing/*` is reachable. Never call a `/billing/*` write (add-ons such as Pro, spend limit, top-up, portal sessions): it moves money, and the approval card shows only the method and path. Send the person to https://app.truto.one/settings/billing. A team admin's `GET /billing/summary` and `GET /billing/usage` are safe reads when you diagnose. An API token gets `403` on every `/billing/*` route. The full code table is in the [Error & evidence model](./references/error-and-evidence-model.md#plan-limit-errors).
 
 ## The adaptive contract
 

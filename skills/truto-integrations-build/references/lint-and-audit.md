@@ -204,8 +204,7 @@ Resolution order (same as `truto integrations build`):
 1. `--integration-config-dir <path>` flag
 2. `$TRUTO_INTEGRATION_CONFIG_DIR` environment variable
 3. The `integrationConfigDir` of the profile `-p` names, else the active one's (`~/.truto/config.json`)
-4. `$TRUTO_REPO_PATH` environment variable (appends `src/integration/integrationConfig`)
-5. Walk-up resolution (searches parent directories for a `src/integration/integrationConfig/` directory)
-6. Bundled corpus subset (fallback)
+4. Walk-up resolution (searches parent directories for an integration config directory)
+5. Bundled corpus subset (fallback)
 
 When no exemplars resolve, `pattern_match` silently skips. Every other audit source still runs.

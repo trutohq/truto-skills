@@ -449,7 +449,8 @@ Each plan-limit body has `truto_error_code` and a message with the fix. Never re
 | Status, `truto_error_code` | Meaning | Next action |
 | --- | --- | --- |
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used (counted hourly, so a team can pass it by a little) | Stop. The person adds a card (Settings > Billing), or you wait for `resets_at` (UTC month) |
-| 402 `free_plan_connection_limit` | More than 25 active connections on Free (checked when the end user finishes connecting, not at `link-tokens create`) | Delete one (`truto accounts delete <id>`) or add a card |
+| 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting, not at `link-tokens create`) | Delete one (`truto accounts delete <id>`) or add a card |
+| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
 | 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. Never resets | Add a card, or use your own OAuth app |
 | 402 `unified_add_on_required` | `unified` after the trial, without Pro | Use `truto proxy` with the native resource, or turn on Pro |
 | 402 `add_on_required` | Another Pro feature without Pro | Turn on Pro |
@@ -457,8 +458,8 @@ Each plan-limit body has `truto_error_code` and a message with the fix. Never re
 | 402 `truto_app_balance_empty`, `billing_restricted` | Payment failed or unpaid 14 days | The person updates the card |
 | 429 with `Retry-After`, no `truto_is_remote_error` | Truto rate limit: 100 requests/1 s and 500/10 s per API token, 50/10 s per integrated account, 2,000/10 s per IP | Wait `Retry-After` seconds, then slow the loop. Do not run parallel loops on one account |
 | 429 with `truto_is_remote_error: true` | The app's own rate limit. Headers `ratelimit-limit`, `ratelimit-remaining`, `ratelimit-reset` show its state when the integration reads them | Wait `Retry-After`, then retry. "Overloaded" 429s have `Retry-After` of 30 to 90 s |
-| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team | Wait `Retry-After` (10), then retry |
-| 429 `plan_daily_limit`, `plan_concurrent_sync_runs` | Daily cap on sync runs, workflow runs or webhook deliveries; too many sync runs at once | Wait for `resets_at` (00:00 UTC), or `Retry-After` (60) |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
+| 429 `plan_daily_limit`, `plan_concurrent_sync_runs` | Daily cap on sync runs, workflow runs, daemon job runs or webhook deliveries; too many sync runs at once | Wait for `resets_at` (00:00 UTC), or `Retry-After` (60) |
 | 400 `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`). Does not reset | Delete one, or contact support@truto.one |
 | 503 `free_plan_limits_unavailable` | Truto cannot check Free limits now | Retry after 60 s |
 

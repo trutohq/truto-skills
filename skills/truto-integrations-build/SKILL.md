@@ -22,7 +22,8 @@ The `build` command runs an LLM loop. It finds endpoints, writes the config, and
 | Situation | Do this |
 |-----------|---------|
 | App not in the catalog (`truto integrations list --name <app> -o yaml` finds nothing) | Build it here |
-| Integration exists but lacks a method, or a method is wrong | Build with the existing slug (see [Iterating](#iterating-on-an-existing-integration)) or `--refine` |
+| Integration exists but lacks a method, or a method is wrong | One method, no LLM: `truto integrations add-method`. More: build with the existing slug (see [Iterating](#iterating-on-an-existing-integration)) or `--refine` |
+| Apply refused with `400 plan_count_limit` (`limit_key: max_custom_integrations`) | The plan's cap on your own integrations. Delete one you no longer use, or email support@truto.one. See [Plans and Billing](../truto/references/plans-and-billing.md#limit-errors) |
 | Integration exists, one endpoint is missing and you only need to call it once | Use the Proxy or Custom API with the live account (see [truto-cli](../truto-cli/SKILL.md)); no build needed |
 | Method docs or schemas are weak | `--docs-only` |
 | Live account returns errors or wrong data | Not this skill: debug with [truto-cli](../truto-cli/SKILL.md) |
@@ -80,7 +81,7 @@ irm https://cli.truto.one/install.ps1 | iex
 Get access in this order, and stop at the first that works:
 
 1. `truto whoami -o json` -- already signed in? Use it. (`TRUTO_API_TOKEN` also works.)
-2. `truto login -p <profile>` -- the person has an account; they approve in the browser. Add `--no-browser` on SSH or headless machines.
+2. `truto login -p <profile>` -- the person has an account; they approve in the browser. In an agent shell (no terminal), plain `truto login -p <profile>` prints the URL and waits; `--no-browser` needs a terminal.
 3. No account yet: the person runs `truto signup` (free, work email, no card). An agent cannot finish the sign-up captcha. Agent registration by email is in https://truto.one/auth.md.
 4. CI or no browser: `truto login --token <your-api-token>` (Windows: `truto login --token $env:TRUTO_API_TOKEN`).
 

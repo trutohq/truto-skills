@@ -219,11 +219,11 @@ A rate-limit `429` carries `Retry-After` (seconds): wait, then retry. Do not ret
 | Per API token | 100 requests per 1 s and 500 per 10 s |
 | Per integrated account (unified, proxy, custom) | 50 per 10 s |
 | Per source IP | 2,000 per 10 s |
-| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s, across the team. `Retry-After: 10` |
+| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s across the team on Free, 1,000 on Pay as you go. `Retry-After: 10` |
 
 How to read a 429:
 
-- `truto_is_remote_error: true`: the app itself rate-limited the call. Back off by `Retry-After`. The app's own limit state may come back in `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset` headers.
+- `truto_is_remote_error: true`: the app itself rate-limited the call. Back off by `Retry-After`; if there is none, back off exponentially. The app's own limit state may come back in `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset` headers.
 - No `truto_is_remote_error`: it is Truto's own limit. If `truto_error_code` is present, it is a plan limit (`free_plan_call_limit`, `truto_app_call_limit`, `spend_limit_reached`, `plan_daily_limit`): see [Plans and Billing](./plans-and-billing.md#limit-errors) for the fix. If not, you hit a limit in the table above: slow down.
 - A `429` that says "overloaded" has `Retry-After` of 30 to 90 s.
 

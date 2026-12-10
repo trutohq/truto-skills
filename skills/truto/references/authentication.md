@@ -245,7 +245,7 @@ const { integrated_account_token } = await response.json();
 
 ## MCP Tokens
 
-MCP tokens authenticate access to Truto's MCP server, scoped to a single integrated account with optional tool filters (method and tag) and an expiry. Give an AI agent an MCP token, not an API token: the agent then reaches only that one customer account. MCP servers are on every plan, and each tool call that reaches the app is one API call. See [MCP Tokens](./mcp-tokens.md) for endpoints, creation, configuration, and the comparison with API tokens.
+MCP tokens authenticate access to Truto's MCP server, scoped to a single integrated account with optional tool filters (method and tag) and an expiry. Give an AI agent an MCP token, not an API token: the agent then reaches only that one customer account. MCP servers are on every plan, and each request a tool call sends that the app answers with a 2xx is one API call. See [MCP Tokens](./mcp-tokens.md) for endpoints, creation, configuration, and the comparison with API tokens.
 
 ---
 

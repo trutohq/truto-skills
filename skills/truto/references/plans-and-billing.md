@@ -24,7 +24,7 @@ For an agent working for a person with no account: the person runs `truto signup
 |---|---|---|
 | Free | $0, no card, no time limit | 25,000 API calls a month, up to 25 connections (3 each on Truto's Google and QuickBooks apps), every integration, Proxy API, MCP servers, sync jobs, webhooks, custom integrations with the CLI, your own OAuth apps, branded Connect UI (logo, colors, fonts, CSS), 3 environments, 7-day logs, US or EU data residency, community support. A 30-day trial of Pro and unified APIs. |
 | Pay as you go | 25,000 calls free every month, then $5 per 100,000 | No cap on calls, unlimited connections at $0, $50 prepaid top-ups (buys 1M calls) that never expire, 30-day logs, static IPs for allowlisting, email support, usage alerts and spend limits, Truto's Google and QuickBooks apps with no cap. No contract. |
-| Pro add-on | +$499 a month on any paid plan, billed only for months it is on | No Truto branding (white-label Connect UI), your own OAuth redirect domain, all 29 unified APIs, your own unified models (mapping editor, version history), sync to your own datastore, connection secrets in your own key store (for example AWS KMS), SAML SSO, SCIM, HIPAA BAA, log streaming (Datadog, Splunk, OTLP), 90-day logs, up to 5 environments, a shared Slack channel with Truto engineers, prioritized builds and feature requests, app-review and migration help. |
+| Pro add-on | +$499 a month on any paid plan, billed only for months it is on | No Truto branding (white-label Connect UI), your own OAuth redirect domain, all 29 unified APIs, your own unified models (mapping editor, version history), sync to your own datastore, connection secrets in your own key store (for example AWS KMS), SAML SSO, SCIM, HIPAA BAA, log streaming (Datadog, Splunk, OTLP), 90-day logs, more environments on request, a shared Slack channel with Truto engineers, prioritized builds and feature requests, app-review and migration help. |
 | Enterprise | From $30,000 a year (usage counts toward it) | Everything in Pro. $5 per 100,000 calls up to 10M a month, $3.50 from 10M to 100M, $2.50 above 100M (not on Google or QuickBooks app calls). Dedicated engineer, single-tenant multi-region deployment, self-hosting, source-available code, security reviews, uptime SLA, custom log retention, unlimited environments, annual invoicing. |
 | Truto for Startups | $10,000 credits and Pro for 6 months | For AI agent and B2B SaaS startups in an accelerator: https://truto.one/startups/ |
 
@@ -52,7 +52,6 @@ The Proxy API is on every plan, so default to it when the person has no Pro. Sug
 ## What counts as a call
 
 - Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free.
-- On the Free plan, the monthly 25,000 counter counts every request Truto sends, whatever the app answers, including retries and every page.
 - A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts; a retry counts only if it succeeds.
 - A webhook event about Truto's own objects (accounts, sync runs) is 1 call when delivered. Record and unified webhook events are free.
 - Token refreshes, connecting an account, inbound webhooks and requests Truto refuses before sending never count.
@@ -84,6 +83,8 @@ A team admin turns on **Remove Truto branding** in **Settings > Branding**. It n
 
 ## What an agent can and cannot do here
 
+- Check plan gates before a call: `GET /team/{id}` (any team member, API tokens too) returns `entitlements` with `has_plan`, `trial_ends_at`, `trial_grace_ends_at` and `features.<feature>` (for example `unified_crm`, `datastores`). Use it to pick the Proxy API or a unified API before you get a `402`. A missing field or feature means allowed.
+
 - Billing is dashboard work for a team admin. `/billing/*` endpoints answer `403` to an API token, so do not try to add a card, read the bill or change a spend limit with the CLI or API. Send the person to https://app.truto.one/settings/billing.
 - Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
 - Never retry a `402`. Tell the person the fix from the table below. For a plan-limit `429`, see the table below: some clear after `Retry-After` or `resets_at`, some need a fix.
@@ -99,7 +100,7 @@ These are Truto's own limits (https://truto.one/docs/api-reference/overview/rate
 | Per dashboard session | 500 per 10 s |
 | Per integrated account (Unified, Proxy, Custom API) | 50 per 10 s |
 | Per source IP | 2,000 per 10 s |
-| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s, across the team. `429 plan_api_rate_limit`, `Retry-After: 10` |
+| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s across the team on Free, 1,000 on Pay as you go. `429 plan_api_rate_limit`, `Retry-After: 10` |
 
 - `POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits.
 - A 429 with `truto_is_remote_error: true` is the app's own rate limit. A 429 with no `truto_error_code` is a Truto rate limit (wait `Retry-After`).
@@ -114,14 +115,15 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 |---|---|---|
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Counted hourly, so a team can go over for up to an hour. `resets_at` is the start of the next UTC month | Add a card (Pay as you go), or wait for `resets_at` |
 | 402 `free_plan_connection_limit` | Over 25 active connections on Free, after a 7-day grace | Delete a connection, or add a card |
+| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
 | 429 `truto_app_call_limit` | The free calls on Truto's Google or QuickBooks app are used | Add a card, or connect with your own OAuth app |
 | 402 `unified_add_on_required` | A catalog unified API after the 30-day trial, without Pro | Turn on Pro in Settings > Billing, or call the app through the Proxy API |
 | 402 `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, own key store, custom unified models, custom OAuth callback domain) without Pro | Turn on Pro in Settings > Billing |
 | 429 `spend_limit_reached` | The team's own spend limit, with hard stop on | Raise or remove the limit in Settings > Billing |
 | 402 `truto_app_balance_empty` | A top-up failed and the balance is empty. After 3 US business days, Google and QuickBooks calls on Truto's apps stop; other calls keep running | Update the card in Settings > Billing |
 | 402 `billing_restricted` | The balance has been unpaid for 14 days. New connections are paused; existing ones keep working | Pay or update the card in Settings > Billing |
-| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team. `Retry-After: 10` | Wait `Retry-After`, then retry |
-| 429 `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`), when the plan sets one. Counts are of the UTC day, taken once an hour. At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped (not retried) | Wait for `resets_at` (00:00 UTC), or ask support@truto.one |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). `Retry-After: 10` | Wait `Retry-After`, then retry |
+| 429 `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`), when the plan sets one. Counts are of the UTC day, taken once an hour. At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped (not retried) | Wait for `resets_at` (00:00 UTC), or ask support@truto.one |
 | 429 `plan_concurrent_sync_runs` | Too many sync runs at once for the plan. `Retry-After: 60` | Wait `Retry-After` or for running syncs to finish |
 | 400 `plan_count_limit` | A create when the environment or team is at a `max_*` limit (for example `max_sync_jobs`). The body has `limit_key`, `limit` and `used`. It does not reset | Delete one, or contact support@truto.one to raise the limit |
 | 503 `free_plan_limits_unavailable` | Truto cannot check the limits right now (Free team) | Retry after 60 s |

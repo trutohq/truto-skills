@@ -44,7 +44,7 @@ Two consequences worth internalizing:
 
 ## Plan gates on writes
 
-Some writes need a plan feature. Without it the write answers `402 add_on_required` (datastores, log streaming destinations, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain), and creates can answer `400 plan_count_limit` over a `max_*` count. Tell the person the gate instead of retrying or choosing a different path. Pro facts: [Plans and Billing](../../truto/references/plans-and-billing.md). You cannot change billing: `/billing/*` answers `403` to an API token, so send the person to https://app.truto.one/settings/billing.
+Some writes need a plan feature. Without it the write answers `402 add_on_required` (datastores, log streaming destinations, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain), and creates can answer `400 plan_count_limit` over a `max_*` count. Tell the person the gate instead of retrying or choosing a different path. Pro facts: [Plans and Billing](../../truto/references/plans-and-billing.md). You call as the person's dashboard session, so `/billing/*` is reachable. Never call a `/billing/*` write (add-ons such as Pro, spend limit, top-up, portal sessions): it moves money, and the approval card shows only the method and path. Send the person to https://app.truto.one/settings/billing. A team admin's `GET /billing/summary` and `GET /billing/usage` are safe reads when you diagnose. An API token gets `403` on every `/billing/*` route.
 
 ## Choose the scope
 

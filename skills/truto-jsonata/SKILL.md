@@ -43,7 +43,8 @@ Errors you can meet while you work:
 | 402 `unified_add_on_required` | Pre-built unified API after the trial, no Pro | Turn on Pro, or call the Proxy API |
 | 402 `add_on_required` | Another Pro feature (custom unified model, datastore) | Turn on Pro |
 | 429 `free_plan_call_limit` | Free plan's 25,000 monthly calls used | Add a card in Settings > Billing, or wait for `resets_at` |
-| 429, no `truto_is_remote_error` | Truto rate limit (50 requests per 10 s per connected account, 500 per 10 s per API token). Has `Retry-After` | Wait `Retry-After` seconds. Do not loop |
+| 429, no `truto_error_code`, no `truto_is_remote_error` | Truto rate limit (50 requests per 10 s per connected account, 100 per 1 s and 500 per 10 s per API token). Has `Retry-After` | Wait `Retry-After` seconds. Do not loop |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
 | 429, `truto_is_remote_error: true` | The app rate limited you | Fix `override.rate_limit.*` if Truto did not detect it (see Usage in Truto) |
 
 ## When to Use

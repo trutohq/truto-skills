@@ -76,7 +76,7 @@ A `5xx` **with** `truto_is_remote_error: true` is the provider failing, not Trut
 
 ## Rate limits
 
-Each Truto limit returns `429` with a `Retry-After` header. Plans do not change these limits. Full list: https://truto.one/docs/api-reference/overview/rate-limits/
+Each Truto limit returns `429` with a `Retry-After` header. Only the team-wide limit changes by plan. Full list: https://truto.one/docs/api-reference/overview/rate-limits/
 
 | Scope | Limit | Keyed on | `Retry-After` |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Each Truto limit returns `429` with a `Retry-After` header. Plans do not change 
 | Per dashboard session | **500 requests / 10s** | The session | `10` |
 | Per integrated account | **50 requests / 10s** | The `integrated_account_id` query param (unified, proxy, and custom) | `10` |
 | Per source IP | **2,000 requests / 10s** | The caller IP | `10` |
-| Per team, on a plan (`plan_api_rate_limit`) | **250 requests / 10s** | The team | `10` |
+| Per team, on a plan (`plan_api_rate_limit`) | **250 requests / 10s on Free, 1,000 on Pay as you go** | The team | `10` |
 
 `POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits. The per-team limit on a plan answers `429 plan_api_rate_limit` (wait `Retry-After`, then retry). Apart from that one, the limits above have no `truto_error_code`; the other plan limits do.
 
@@ -111,13 +111,13 @@ These errors come from the team's plan, not from the provider and not from a bad
 | `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. | Raise or remove it in Settings > Billing. |
 | `402` `truto_app_balance_empty` | A top-up failed and the balance is empty. Truto's Google and QuickBooks app calls stop; other calls keep running. | Update the card. |
 | `402` `billing_restricted` | 14 days unpaid. New connections pause; existing ones keep working. | Pay or update the card. |
-| `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team. `Retry-After: 10`. | Back off. |
-| `429` `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`). At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped, not retried. `resets_at` is the next 00:00 UTC. | Wait for `resets_at`, or ask `support@truto.one` to raise it. |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. | Back off. |
+| `429` `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`). At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped, not retried. `resets_at` is the next 00:00 UTC. | Wait for `resets_at`, or ask `support@truto.one` to raise it. |
 | `429` `plan_concurrent_sync_runs` | Too many sync runs at once for the plan. `Retry-After: 60`. | Wait for running syncs to finish. |
 | `400` `plan_count_limit` | A create is over a plan `max_*` count (for example `max_sync_jobs`). `limit_key`, `limit` and `used` name it. It does not reset. | Delete one, or ask `support@truto.one` to raise it. |
 | `503` `free_plan_limits_unavailable` | Truto cannot check a Free team's limits now. | Retry after 60 s. |
 
-Billing is dashboard work for a team admin. A `/billing/*` call with an API token gets `403`, and you cannot add a card or change a spend limit. Send the person to https://app.truto.one/settings/billing. Do not try to work around a plan limit with a retry loop or a second token: calls are counted per team.
+Billing is dashboard work for a team admin. You call as the person's dashboard session, so `/billing/*` is reachable. Never call a `/billing/*` write (add-ons such as Pro, spend limit, top-up, portal sessions): it moves money, and the approval card shows only the method and path. Send the person to https://app.truto.one/settings/billing. A team admin's `GET /billing/summary` and `GET /billing/usage` are safe reads when you diagnose. An API token gets `403` on every `/billing/*` route. Do not try to work around a plan limit with a retry loop or a second token: calls are counted per team.
 
 ### What counts as a call
 

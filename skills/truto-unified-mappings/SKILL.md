@@ -25,7 +25,8 @@ This skill authors those mappings. `truto unified-mappings build` runs an LLM lo
 | A pre-built unified API already maps the integration | Do not build. Call it (`truto unified <model> <resource>`). To change one field for your environment, see [customizing-integrations.md](../truto/references/customizing-integrations.md). |
 | You need one app's raw data only | Use the Proxy API (every plan). No mapping needed. |
 | You need your own unified model (new schema) | A Pro feature (mapping editor, version history). Build mappings here, after the model exists (`truto unified-models list`). |
-| Fix one field or one customer's account | Hand-edit an override with `unified-model-mappings` / `env-unified-model-mappings` (see [truto-cli](../truto-cli/SKILL.md)); test with `truto unified test-mapping`. |
+| Fix one field for every account | Hand-edit the base (`unified-model-mappings`) or the environment override (`env-unified-model-mappings`), see [truto-cli](../truto-cli/SKILL.md); test with `truto unified test-mapping`. |
+| Fix one customer's account only | Set that account's `unified_model_override` (`truto accounts update <id>`); see [Unified API Customization](../truto/references/unified-api-customization.md). |
 
 This skill covers the **build -> optional edit -> apply -> eligible read verification** workflow. It does NOT cover:
 
@@ -80,7 +81,7 @@ irm https://cli.truto.one/install.ps1 | iex
 Get access in this order, and stop at the first that works:
 
 1. `truto whoami -o json` -- already signed in? Use it. (`TRUTO_API_TOKEN` also works.)
-2. `truto login -p <profile>` -- the person has an account; they approve in the browser (`--no-browser` on SSH or headless).
+2. `truto login -p <profile>` -- the person has an account; they approve in the browser. In an agent shell (no terminal), plain `truto login -p <profile>` prints the URL and waits; `--no-browser` needs a terminal.
 3. No account yet: the person runs `truto signup` (free, work email, no card). An agent cannot finish the sign-up captcha.
 4. CI or no browser: `truto login --token <your-api-token>` (Windows: `truto login --token $env:TRUTO_API_TOKEN`).
 

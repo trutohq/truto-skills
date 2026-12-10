@@ -6,7 +6,7 @@ Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, 
 
 ## Plan and limits
 
-- Datastores are part of the Pro add-on ([Plans and Billing](./plans-and-billing.md)). Without Pro, after the 30-day trial, `POST /datastore` returns `402` `add_on_required` (`required_add_on: datastores`). Fix: turn Pro on in Settings > Billing (a team admin; an API token cannot). Until then, send sync output to a webhook destination.
+- Datastores are part of the Pro add-on ([Plans and Billing](./plans-and-billing.md)). Without Pro, after the 30-day trial, `POST /datastore` returns `402` `add_on_required` (`feature: datastores`, `required_add_on: pro`). Fix: turn Pro on in Settings > Billing (a team admin; an API token cannot). Until then, send sync output to a webhook destination.
 - Records a sync job writes to a datastore count the same as any sync: every successful request Truto sends to the customer's app is one API call ([what counts](./plans-and-billing.md#what-counts-as-a-call)). Writes to your own bucket or database are not Truto API calls.
 - Sync runs have plan caps on some plans (`429` `plan_daily_limit`, `plan_concurrent_sync_runs`); see [limit errors](./plans-and-billing.md#limit-errors).
 

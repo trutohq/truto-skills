@@ -17,7 +17,7 @@ The Proxy API is the default for agents. It works on every plan and for all 1,50
 
 | Status, `truto_error_code` | Next action |
 |---|---|
-| 429 with `truto_is_remote_error: true` | The app rate-limited you. Wait `Retry-After` seconds, then retry |
+| 429 with `truto_is_remote_error: true` | The app rate-limited you. Wait `Retry-After` seconds (if there is none, back off exponentially), then retry |
 | 429 without `truto_is_remote_error`, no code | Truto's limit: 50 requests per 10 s per integrated account, 100 per 1 s and 500 per 10 s per API token. Wait `Retry-After` |
 | 429 `free_plan_call_limit` | Free calls used. Add a card in Settings > Billing, or wait for `resets_at` |
 | 429 `truto_app_call_limit` | Free calls on Truto's Google or QuickBooks app used. Add a card, or use your own OAuth app |

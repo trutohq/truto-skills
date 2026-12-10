@@ -6,7 +6,7 @@ CLI: `truto daemons`, `truto daemon-jobs list|get|create|update|delete`, `truto 
 
 ## Plan and limits
 
-The daemon job endpoints do not need Pro. Requests a job sends to a customer's app through Truto count as normal API calls ([what counts](./plans-and-billing.md#what-counts-as-a-call)). If a create or run call returns a plan-limit `429` or `402`, read `truto_error_code` and follow [limit errors](./plans-and-billing.md#limit-errors).
+The daemon job endpoints do not need Pro. Some plans cap daemon job runs per UTC day (`max_daemon_job_runs_per_day`): a new run then gets `429` `plan_daily_limit`; wait for `resets_at` (00:00 UTC) or email support@truto.one. Requests a job sends to a customer's app through Truto count as normal API calls ([what counts](./plans-and-billing.md#what-counts-as-a-call)). If a create or run call returns a plan-limit `429` or `402`, read `truto_error_code` and follow [limit errors](./plans-and-billing.md#limit-errors).
 
 ## Endpoints
 

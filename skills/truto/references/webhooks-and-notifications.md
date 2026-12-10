@@ -14,7 +14,7 @@ Three things share this page. Pick by what you need:
 - Webhooks, notification destinations and inbound webhooks are on every plan, Free included.
 - Inbound webhooks from a customer's app are always accepted, even when the team is over a call or spend limit. They never count as API calls.
 - Outbound events about Truto's own objects (`integrated_account:*`, `sync_job_run:*`) count as 1 API call each when delivered. Record and unified webhook events (`record:*`) are free ([what counts](./plans-and-billing.md#what-counts-as-a-call)).
-- Some plans cap webhook deliveries per UTC day. Truto never drops a delivery. It refuses new sync runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
+- Some plans cap webhook deliveries per UTC day. Truto never drops a delivery. It refuses new sync, workflow and daemon job runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
 - Creating more webhooks than the environment allows returns `400` with `limit_key`, `limit` and `used` (`plan_count_limit`). It does not reset by itself.
 
 ## Webhooks

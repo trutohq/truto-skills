@@ -207,7 +207,7 @@ Exactly one of `tenant_id` or `ids` must be supplied. `tenant_id` deletes up to 
 
 ### Environments (`truto environments`)
 
-Isolated scopes within a team (Free: 3 environments, Pro: up to 5, Enterprise: unlimited). **List, get, update only** (create/delete requires dashboard).
+Isolated scopes within a team (Free and Pay as you go: 3 environments, more on request with Pro, Enterprise: unlimited). **List, get, update only** (create/delete requires dashboard).
 
 ```bash
 truto environments list
@@ -625,7 +625,7 @@ truto daemon-job-triggers delete <id>
 
 ### Gates (`truto gates`)
 
-Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). For Truto's own fixed IPs (on Pay as you go, listed on https://truto.one/pricing), ask support@truto.one.
+Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). Pricing lists static IPs on Pay as you go; if `truto gates create` returns 402 `add_on_required`, email support@truto.one.
 
 > CLI command is `gates`, not `static-gates`. API path is `static-gate`.
 

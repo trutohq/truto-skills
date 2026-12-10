@@ -4,7 +4,7 @@ The objects behind Truto, in order of ownership: team, environment, integration 
 
 ## Environments
 
-An environment is an isolated workspace that scopes all resources — integrations, accounts, sync jobs, webhooks, etc. API tokens are tied to a single environment. Use separate environments for development, staging and production (Free has 3; the Pro add-on allows up to 5; Enterprise is unlimited).
+An environment is an isolated workspace that scopes all resources — integrations, accounts, sync jobs, webhooks, etc. API tokens are tied to a single environment. Use separate environments for development, staging and production (Free and Pay as you go have 3; more on request with the Pro add-on; Enterprise is unlimited).
 
 ### Endpoints
 

@@ -20,7 +20,7 @@
 
 ## What an MCP call costs, and its limits
 
-MCP servers are on every plan. Each tool call sends one or more requests to the app. Each request that the app answers with a 2xx is 1 API call, so a tool call that sends 3 requests is 3 calls. On Free, the 25,000 counter counts every request, whatever the app answers, so do not loop a failing tool call: fix the cause first. An MCP call is checked against the same limits as proxy and unified calls: the per-account limit (50 requests / 10 s) and, on Free, `429` `free_plan_call_limit` when the 25,000 monthly calls are used. A `402` `unified_add_on_required` on a unified-backed tool is a plan gate; a proxy-backed tool still works. Plan facts: [Plans and Billing](../../truto/references/plans-and-billing.md); codes: [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors).
+MCP servers are on every plan. Each tool call sends one or more requests to the app. Each request that the app answers with a 2xx is 1 API call, so a tool call that sends 3 requests is 3 calls. A failed request is free, but do not loop a failing tool call: fix the cause first. An MCP call counts toward the same plan limits as proxy and unified calls: on Free, `429` `free_plan_call_limit` when the 25,000 monthly calls are used. A `402` `unified_add_on_required` on a unified-backed tool is a plan gate; a proxy-backed tool still works. Plan facts: [Plans and Billing](../../truto/references/plans-and-billing.md); codes: [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors).
 
 ## Branch on the cause
 

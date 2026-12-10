@@ -31,7 +31,7 @@ In order, because each gates the next:
 | Entries with non-2xx `webhook_endpoint_status` | The **customer's endpoint** rejected the delivery | Diagnose by code: `4xx` config/auth at their end, `5xx` their server is down, `413` payload too large, timeout |
 | Customer reports signatures rejected | Their verification of `X-Truto-Signature` (HMAC-SHA256 of the raw body bytes, keyed with the webhook `secret`, sent as base64url) is failing | If every delivery fails, check their verifier first: `v` is URL-safe base64 with no padding (not hex or standard base64), computed over the raw body before any parsing. Otherwise a secret/signature mismatch — confirm before touching the secret |
 | Retries exhausted | The endpoint failed persistently | Their endpoint needs to come back / accept the payload |
-| New sync runs refused with `429` `plan_daily_limit` while deliveries continue (`max_webhook_deliveries_per_day` reached) | Daily delivery cap reached; deliveries are never dropped, new sync runs are refused instead | Wait for the next 00:00 UTC, or ask `support@truto.one` |
+| New sync, workflow or daemon job runs refused with `429` `plan_daily_limit` while deliveries continue (`max_webhook_deliveries_per_day` reached) | Daily delivery cap reached; deliveries are never dropped, new sync runs are refused instead | Wait for the next 00:00 UTC, or ask `support@truto.one` |
 
 When `webhook_endpoint_status` shows the customer's endpoint returned the error, the fix is on **their** side (or in `target_url`/subscription config) — not a Truto delivery bug.
 

@@ -37,7 +37,7 @@ An agent cannot read or change billing: `/billing/*` answers `403` to an API tok
 
 ### What counts as an API call
 
-Each request Truto sends to an app for you that the app answers with a 2xx (on Free, the 25,000 counter counts every request, whatever the app answers, so do not loop a failing call). A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts. Token refreshes, connecting an account and inbound webhooks never count. Full rules: [Plans and Billing](./references/plans-and-billing.md#what-counts-as-a-call). Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
+Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free, but do not loop a failing call: fix the cause first. A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts. Token refreshes, connecting an account and inbound webhooks never count. Full rules: [Plans and Billing](./references/plans-and-billing.md#what-counts-as-a-call). Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
 
 ### Errors to handle in every integration
 
@@ -45,13 +45,13 @@ Truto's own errors carry `truto_error_code`. Branch on it, not on the message.
 
 | Status, `truto_error_code` | Do this |
 |---|---|
-| 429 with `Retry-After`, no `truto_is_remote_error` | Truto's rate limit. Wait `Retry-After` seconds, then retry. Limits: 50 requests per 10 s per integrated account, 100 per 1 s and 500 per 10 s per API token |
-| 429 with `truto_is_remote_error: true` | The app's own limit. Back off by `Retry-After` and slow that account down |
+| 429, no `truto_error_code`, no `truto_is_remote_error` | Truto's rate limit. Wait `Retry-After` seconds, then retry. Limits: 50 requests per 10 s per integrated account, 100 per 1 s and 500 per 10 s per API token |
+| 429 with `truto_is_remote_error: true` | The app's own limit. Back off by `Retry-After` (if there is none, back off exponentially) and slow that account down |
 | 429 `free_plan_call_limit` | The 25,000 free calls are used. Tell the person to add a card, or wait for `resets_at` |
-| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team. Wait `Retry-After` (10), then retry |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). Wait `Retry-After` (10), then retry |
 | 402 `unified_add_on_required` | Unified API without Pro, after the trial. Use the Proxy API, or ask the person to turn on Pro |
 | 402 `add_on_required` | Another Pro feature without Pro. Ask the person to turn on Pro |
-| 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free, 14 days unpaid, or the cap on Truto's own Google or QuickBooks app. Shown when the end user finishes connecting. Needs a card or payment in the dashboard |
+| 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free, 14 days unpaid, or the cap on Truto's own Google or QuickBooks app. Shown when the end user finishes connecting. Needs a card or payment in the dashboard; for `truto_app_connection_limit`, the developer can also connect with their own OAuth app |
 | 401 with `truto_is_remote_error: true` | The app rejected the account's credentials (`needs_reauth`). Reconnect it (see [Connection Flow](./references/connection-flow.md#reconnecting-an-existing-account)) |
 | 401 without `truto_is_remote_error` | The caller's Truto API token is wrong. Check `TRUTO_API_TOKEN` and its environment |
 | 403 with `truto_error_insight.forbidden_error.value.missing_scopes` | Reconnect the account with the added scopes |
@@ -92,7 +92,7 @@ truto login
 truto whoami -o json
 ```
 
-An API token can be created only in the dashboard, not through the API or CLI. For the full command surface and admin workflows, see the [Truto CLI skill](../truto-cli/SKILL.md). For a guided Day-1 walkthrough, see [Getting Started](./references/getting-started.md).
+Get an API token with `truto login`, `truto signup` or agent registration ([auth.md](https://truto.one/auth.md)), or make one in the dashboard. `truto api-tokens` can only list and get tokens. For the full command surface and admin workflows, see the [Truto CLI skill](../truto-cli/SKILL.md). For a guided Day-1 walkthrough, see [Getting Started](./references/getting-started.md).
 
 ## Core Concepts
 
@@ -200,7 +200,7 @@ Capabilities responses are cheap and stable per integration version. **Cache the
 
 ### 1. Get an API token
 
-Create it in the [Truto Dashboard](https://app.truto.one) (not possible through the API or CLI). Store it as `TRUTO_API_TOKEN` on the backend.
+Make it in the [Truto Dashboard](https://app.truto.one) (Settings > API tokens), or get one with `truto login`, `truto signup` or agent registration ([auth.md](https://truto.one/auth.md)). Store it as `TRUTO_API_TOKEN` on the backend only.
 
 ### 2. Create a backend route for link tokens
 
