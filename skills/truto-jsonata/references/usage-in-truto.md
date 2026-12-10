@@ -261,14 +261,16 @@ Returns the headers object that downstream consumers see. Often used to surface 
 
 When an integration call fails, Truto runs `error_mapping` to produce a unified error body that's surfaced to your code consistently across integrations.
 
-**Top-level scope:** `headers`, `error` (the parsed error body), `body`, `query`, `rawQuery`, `context`, `before`, `id`.
+**Top-level scope:** `headers`, `error` (the parsed error body, or `{ data, headers }` when the integration's `error_expression` raised the error), `body`, `query`, `rawQuery`, `context`, `before`, `id`.
+
+Truto reads `status`, `message`, `metadata` and `response` off the result and drops any other key. `status` is used when it is a whole number from `200` to `599`, or text of one from `200` to `399`; any other status is ignored, so the error keeps the provider's status, and a provider `401` becomes `500`. Below `400` the call succeeds with `response`.
 
 **Example — Salesforce error array:**
 
 ```json
 {
   "config": {
-    "error_mapping": "{ \"message\": error[0].message, \"code\": error[0].errorCode, \"fields\": error[0].fields }"
+    "error_mapping": "{ \"message\": error[0].message, \"metadata\": { \"code\": error[0].errorCode, \"fields\": error[0].fields } }"
   }
 }
 ```
@@ -473,14 +475,16 @@ PATCH /environment-integration/:id
 
 ### `error_expression` — detect HTTP errors
 
-Returns truthy when the response should be treated as an error.
+Runs on every response. Return nothing (`null` or `undefined`) for a success, and an object `{ "status": <number>, "message": <text> }` for an error. `status` is a whole number from `400` to `599` (or from `200` to `399`, other than `204`, `205` and `304`, with a `result`, to turn the error into a success). Truto also reads text of such a number from `200` to `399`, and the name of an HTTP status from `400` to `599` with only the first letter's case free (`"Unauthorized"` is `401`), so a `$mapValues` that passes a provider message `"Unauthorized"` through answers `401` and asks the customer to reconnect.
+
+Return the object, not `true`. Truto can't use any other value as the status: `true`, other text, or a `$mapValues` that matched no key and gave back the provider's code. It then answers with the provider's own HTTP status (`429` when the response is rate limited), or with `500` when the provider answered `401` or below `400`, so that `401` never asks the customer to reconnect. Give unmatched codes a default: `$s := $mapValues(...); $type($s) = "number" and $s >= 400 and $s <= 599 ? $s : $$.status` behind `status >= 400`, or `: 400` for an API that answers errors with a `200`. `message` is text; a list's non-empty strings are joined with `; `, an object gives its own `message`, and anything else, or none, takes the provider's message.
 
 **Top-level scope:** `response`, `headers`, `status`, `data`.
 
 ```json
 {
   "override": {
-    "error_expression": "status >= 400 or $exists(data.error)"
+    "error_expression": "status >= 400 or $exists(data.error) ? { \"status\": status >= 400 ? status : 400, \"message\": data.error.message ? data.error.message : \"Request failed\" }"
   }
 }
 ```
