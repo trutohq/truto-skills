@@ -6,6 +6,8 @@
 
 **Outbound vs inbound — make sure you're in the right playbook.** This is about Truto's **outbound** delivery *to* the customer's endpoint (`log_type: webhook`). If the problem is the opposite direction — a third-party provider isn't delivering events *into* Truto (an integrated-account or environment inbound webhook) — that's a different surface: see [Inbound Webhooks](../../truto/references/webhooks-and-notifications.md#inbound-webhooks) and `truto://skill/truto/references/webhooks-and-notifications`. A missing *inbound* event usually surfaces as `record:*` events never firing, not as a non-2xx `webhook_endpoint_status`.
 
+**Cost.** A webhook event about Truto's own objects (accounts, sync runs) is 1 API call when delivered. Record and unified webhook events are free. Inbound provider webhooks are always accepted and never counted.
+
 ## What you must establish
 
 In order, because each gates the next:
@@ -29,6 +31,7 @@ In order, because each gates the next:
 | Entries with non-2xx `webhook_endpoint_status` | The **customer's endpoint** rejected the delivery | Diagnose by code: `4xx` config/auth at their end, `5xx` their server is down, `413` payload too large, timeout |
 | Customer reports signatures rejected | Their verification of `X-Truto-Signature` (HMAC-SHA256 of the raw body bytes, keyed with the webhook `secret`, sent as base64url) is failing | If every delivery fails, check their verifier first: `v` is URL-safe base64 with no padding (not hex or standard base64), computed over the raw body before any parsing. Otherwise a secret/signature mismatch — confirm before touching the secret |
 | Retries exhausted | The endpoint failed persistently | Their endpoint needs to come back / accept the payload |
+| New sync runs refused with `429` `plan_daily_limit` while deliveries continue (`max_webhook_deliveries_per_day` reached) | Daily delivery cap reached; deliveries are never dropped, new sync runs are refused instead | Wait for the next 00:00 UTC, or ask `support@truto.one` |
 
 When `webhook_endpoint_status` shows the customer's endpoint returned the error, the fix is on **their** side (or in `target_url`/subscription config) — not a Truto delivery bug.
 

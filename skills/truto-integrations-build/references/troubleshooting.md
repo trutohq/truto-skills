@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common issues, cost control knobs, and debugging tips for `truto integrations build`.
+Common issues, cost control knobs, and debugging tips for `truto integrations build`. Build is free on every Truto plan; the costs below are your own LLM and Firecrawl keys.
 
 ---
 
@@ -90,7 +90,7 @@ You can skip Firecrawl entirely with `--no-firecrawl` -- the CLI will stop at Ti
 
 ### Cost control
 
-Firecrawl charges per page crawled. Use `--max-pages <n>` (default 200) to cap the number of pages walked. For large doc sites, consider:
+Firecrawl charges your own key per page crawled. Use `--max-pages <n>` (default 200) to cap the number of pages walked. For large doc sites, consider:
 
 ```bash
 # Cap at 50 pages for a quick initial build

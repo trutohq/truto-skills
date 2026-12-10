@@ -18,6 +18,10 @@
 3. **The MCP call logs, for one failing call.** Read the tool-call history from `GET /log` — the **`mcp`** log type (see the [`/log` quick-map](./error-and-evidence-model.md#the-log-quick-map); `describe_api_operation` the `/log` endpoint to confirm the exact filter keys rather than guessing). MCP forwards the **same** error envelope as the underlying call — `http_status_code`, `truto_is_remote_error`, `raw_response` — so read the same fields you would for a proxy/unified error.
 4. **The account auth state.** A `401` / `integrated_account_needs_reauth: true` on the backing account breaks every tool ([P6](./diagnose-integrated-account.md)).
 
+## What an MCP call costs, and its limits
+
+MCP servers are on every plan. Each tool call sends one or more requests to the app. Each request that the app answers with a 2xx is 1 API call, so a tool call that sends 3 requests is 3 calls. On Free, the 25,000 counter counts every request, whatever the app answers, so do not loop a failing tool call: fix the cause first. An MCP call is checked against the same limits as proxy and unified calls: the per-account limit (50 requests / 10 s) and, on Free, `429` `free_plan_call_limit` when the 25,000 monthly calls are used. A `402` `unified_add_on_required` on a unified-backed tool is a plan gate; a proxy-backed tool still works. Plan facts: [Plans and Billing](../../truto/references/plans-and-billing.md); codes: [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors).
+
 ## Branch on the cause
 
 | Symptom | Likely cause | Where it goes |
@@ -27,7 +31,9 @@
 | Tool call `403` with `missing_scopes` | OAuth scope gap for that resource/method | [P6](./diagnose-integrated-account.md) — reconnect with the added scopes |
 | Tool call `400` / `422` from the provider | Arguments don't match the tool/request schema (`raw_response` has the detail) | Fix the arguments; don't retry unchanged |
 | Tool returns wrong or empty data (`200`) | The **underlying** unified mapping or proxy output — not MCP | [P3](./debug-unified-api.md) (unified) / [P2](./debug-proxy-api.md) (proxy) |
-| The MCP request itself is rejected before any tool runs | The MCP server's own token is invalid/expired | Reissue the account's MCP token |
+| The MCP request itself is rejected before any tool runs | The MCP server's own token is invalid or expired (an MCP server can be created with an expiry) | Reissue the account's MCP token |
+| Tool call `429` with no `truto_error_code` | Truto rate limit (per account 50 / 10 s) or, with `truto_is_remote_error: true`, the provider's 429 | Wait `Retry-After`; an agent that loops tools fast hits this first |
+| Tool call `429` or `402` with a `truto_error_code` | A plan limit (`free_plan_call_limit`, `unified_add_on_required`, `spend_limit_reached`, `plan_api_rate_limit`, …) | A `402` is never retried; `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`; the rest need the fix or `resets_at`. Tell the person the fix ([Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors)) |
 
 ## Skip / Stop
 

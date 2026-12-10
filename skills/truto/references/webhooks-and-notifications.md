@@ -1,8 +1,25 @@
 # Webhooks & Notifications
 
+Three things share this page. Pick by what you need:
+
+| You need | Use | Section |
+|---|---|---|
+| Truto to call your backend when something happens (account connected, sync finished, record changed) | Outbound webhook | [Webhooks](#webhooks) |
+| A person alerted in Slack or email when something fails | Notification destination | [Notification Destinations](#notification-destinations) |
+| Truto to receive events from a customer's app (HubSpot, Slack, ...) and pass them to you | Inbound webhook, then outbound `record:*` events | [Inbound Webhooks](#inbound-webhooks) |
+| Request logs in your Datadog, Splunk or OTLP backend | Log streaming (Pro), not a webhook | [Files & Logs](./files-and-logs.md#log-streaming) |
+
+## Plan and limits
+
+- Webhooks, notification destinations and inbound webhooks are on every plan, Free included.
+- Inbound webhooks from a customer's app are always accepted, even when the team is over a call or spend limit. They never count as API calls.
+- Outbound events about Truto's own objects (`integrated_account:*`, `sync_job_run:*`) count as 1 API call each when delivered. Record and unified webhook events (`record:*`) are free ([what counts](./plans-and-billing.md#what-counts-as-a-call)).
+- Some plans cap webhook deliveries per UTC day. Truto never drops a delivery. It refuses new sync runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
+- Creating more webhooks than the environment allows returns `400` with `limit_key`, `limit` and `used` (`plan_count_limit`). It does not reset by itself.
+
 ## Webhooks
 
-Webhooks deliver real-time HTTP callbacks when events occur in your Truto environment.
+Webhooks deliver real-time HTTP callbacks when events occur in your Truto environment. CLI: `truto webhooks list|get|create|update|delete|test`.
 
 ### Endpoints
 
@@ -69,7 +86,9 @@ curl -X POST https://api.truto.one/webhook/test \
   -d '{"id": "<webhook_uuid>"}'
 ```
 
-Sends a test event to the target URL — `integrated_account:created` with a mock payload by default. Optional body fields: `event_type` (any supported event type), `integrated_account_id`, and `payload` (merged into the mock). Returns `{ success, event_type, payload }`.
+Sends a test event to the target URL: `integrated_account:created` with a mock payload by default. Optional body fields: `event_type` (any supported event type), `integrated_account_id` (build the payload from a real account in the same environment), and `payload` (deep-merged into the mock). Returns `{ success, event_type, payload }`.
+
+CLI: `truto webhooks test --id <webhook_uuid> --event-type sync_job_run:completed [--integrated-account-id <id>] [--payload '<json>']`. Run it first, before you wait for a real event.
 
 ### Webhook API Response
 
@@ -122,7 +141,10 @@ Common webhook event types:
 
 | Event | Description |
 |-------|-------------|
-| `sync_job_run:created` | Sync job run started |
+| `sync_job_run:created` | Sync job run created |
+| `sync_job_run:started` | Sync job run started executing |
+| `sync_job_run:rate_limited` | Run is backing off an app's rate limit; it resumes on its own |
+| `sync_job_run:record` / `sync_job_run:record_error` | Per-record delivery and per-record errors |
 | `sync_job_run:updated` | A caller changed a run's `meta`, `error_handling`, `delay_between_requests_ms` or `resource_stats` (`PATCH /sync-job-run/:id`), or stopped it with `status: "stopped"`; not sent for other status changes |
 | `sync_job_run:completed` | Sync job run finished successfully |
 | `sync_job_run:failed` | Sync job run failed |
@@ -141,15 +163,17 @@ Common webhook event types:
 | `api_token:deleted` | API token deleted |
 | `record:*` | Data change events from inbound webhooks |
 
-### Webhook Limits
+### Verify and respond
 
-The number of webhooks per environment may be subject to plan limits.
+1. Verify `X-Truto-Signature` on the raw body before you parse it.
+2. Return a `2xx` quickly. A non-`2xx` shows as `webhook_endpoint_status` in the `webhook` logs ([Files & Logs](./files-and-logs.md)).
+3. De-duplicate on the event `id`.
 
 ---
 
 ## Notification Destinations
 
-Notification destinations deliver operational alerts (errors, status changes) to Slack or email.
+Notification destinations deliver operational alerts (errors, status changes) to Slack or email. They tell a person that something needs a look. They are not for your backend: use a webhook for that. CLI: `truto notification-destinations list|get|create|update|delete|test` (`test --id <id>`).
 
 ### Endpoints
 
@@ -258,7 +282,7 @@ curl -X POST https://api.truto.one/notification-destination/test \
 
 ## Inbound Webhooks
 
-Truto can receive webhooks from integrated third-party tools and route them to your application.
+Truto can receive webhooks from integrated third-party tools and route them to your application. Your customers' apps send to Truto; Truto verifies, reshapes and forwards `record:*` events to your outbound webhook. Inbound webhooks need no plan add-on and never count as API calls.
 
 ### How It Works
 
@@ -288,4 +312,13 @@ Inbound webhooks support multiple signature verification methods:
 - **Basic** — Basic authentication
 - **Bearer** — Bearer token verification
 
-The verification method is configured on the integration's webhook settings.
+The verification method is configured on the integration's webhook settings. If you author an integration, see [Authoring an Integration: Webhooks (inbound)](./authoring-integrations.md#webhooks-inbound).
+
+### If events do not arrive
+
+| Symptom | Check | Next action |
+|---|---|---|
+| Nothing reaches your URL | `truto logs --log-type webhook --webhook-id <id>` | Read `webhook_endpoint_status`; fix your endpoint |
+| Webhook is `is_active: false` | `GET /webhook/:id` | `PATCH` it to `is_active: true` |
+| Event type missing | `event_types` filter on the webhook | Add the type, or leave `event_types` out |
+| Inbound event from the app never shows | The app's own delivery log | Confirm the app posts to the account's inbound URL (`/integrated-account-webhook/{id}`) and that the signature secret is stored on the account |

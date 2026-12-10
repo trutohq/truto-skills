@@ -1,12 +1,25 @@
 # Customizing the Unified API
 
-The Truto unified API is configurable per-environment and per-account. You can:
+Read this when a unified API response is missing a field, has the wrong shape for one customer, or covers a domain Truto does not ship. Pick the row that matches, then follow that workflow.
+
+| Situation | Workflow | Plan needed |
+|---|---|---|
+| Surface a custom field or change a mapping for every account in your environment | [Workflow 1](#workflow-1--modify-an-existing-unified-api-mapping-per-environment) | Pro for the unified API you change (or the 30-day trial) |
+| One customer's instance behaves differently | [Workflow 2](#workflow-2--override-one-connected-account) | Pro for the unified API you change (or the 30-day trial) |
+| A domain Truto has no unified model for, or a different shape | [Workflow 3](#workflow-3--create-your-own-unified-model) | Pro (or the 30-day trial) |
+| You only need a field the unified schema lacks, once | Skip all this: use the [Proxy API](./proxy-and-custom-api.md) or `remote_data` | Any plan |
+
+**Plan gate.** The pre-built unified APIs are part of the Pro add-on. So are your own unified models, the mapping editor and mapping version history. Without Pro, after the 30-day trial: creating your own unified model fails with `402` `add_on_required`, and installing or calling a pre-built unified API fails with `402` `unified_add_on_required`. Installs stop on day 31 of the trial; calls and syncs on what is already installed keep working until day 38. Fix: turn on Pro in Settings > Billing. See [Plans and Billing](./plans-and-billing.md). Writing a mapping does not send an app request, so it is not an API call. Testing it with a real unified call counts as a call per request Truto sends to the app (Free: 25,000 a month). Prefer the local test commands in [Iterate locally](#3-iterate-locally).
+
+Truto reads each app live. A mapping changes how the response is shaped; it does not copy data.
+
+The unified API is configurable per-environment and per-account. You can:
 
 - **Modify an existing unified API mapping** for one of your environments (e.g. surface a custom field, change a query translation, override an error shape) — the most common operation.
 - **Override a single connected account's mapping** when one customer's instance behaves differently from the rest of the integration.
 - **Create your own unified models** with their own resources, schemas, and per-integration mappings — for domains Truto doesn't ship with.
 
-This reference walks through the full lifecycle: the mental model, the discovery commands to figure out what's already there, the write commands to make changes, worked examples, and how to test and roll back.
+This reference covers the full lifecycle: the mental model, the discovery commands to figure out what's already there, the write commands to make changes, worked examples, and how to test and roll back.
 
 > **Tooling.** All workflows below use the **Truto CLI** as the primary path — every customization endpoint has a first-class command. The CLI is described in detail in the **Truto CLI** companion skill. If you'd rather call the HTTP API directly (CI scripts, non-Node environments, etc.), every command corresponds 1-to-1 with an HTTP endpoint — see the [Direct HTTP API reference](#appendix--direct-http-api) at the bottom.
 
@@ -705,6 +718,7 @@ This is the source of truth at runtime — if a field appears here, the unified 
 - **`unified-models update` requires `version`.** The platform uses optimistic locking on this resource. Fetch the current row with `truto unified-models get <id>` first and include its `version` in the body. (Mapping rows don't require this — only the model itself.)
 - **The base unified model is shared across teams.** If you're customizing a Truto-shipped unified model (e.g. `crm`), all of your changes go into the **environment** override or the per-account override — not into the base. Only your custom unified models can have their base mappings edited directly.
 - **Custom unified models are team-private.** Only your team can see and use them; you can't share a custom unified model across teams.
+- **A `402` on any command here means a missing Pro add-on, not a bad body.** Check `truto_error_code`: `add_on_required` or `unified_add_on_required` means turn on Pro (Settings > Billing, team admin; the CLI and API token cannot do it). See [Plans and Billing](./plans-and-billing.md#limit-errors).
 - **Local eval commands don't run the full pipeline.** `truto jsonata eval` and `truto unified test-mapping` only run JSONata — not auth, `before`/`after` hooks, or operator-based mappings (`test-mapping` warns on object-form mappings). The meta endpoint and a real unified call are still the source of truth after the expression looks right.
 
 ---

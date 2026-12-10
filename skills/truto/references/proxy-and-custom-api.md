@@ -1,8 +1,32 @@
 # Proxy & Custom API
 
+Pick the surface by what you need:
+
+| You want | Use | Plan |
+|---|---|---|
+| Any app's own API, with Truto handling each customer's auth, token refresh, pagination and rate limits | [Proxy API](#proxy-api) (`/proxy/{resource}`) | Every plan |
+| An endpoint that has no proxy resource, or a one-off path | [Custom API](#custom-api) (`/custom/{path}`) | Every plan |
+| Several calls in one request, with dependencies | [Batch Requests](#batch-requests) (`/batch-request`) | Every plan; unified resources inside need Pro |
+| One schema across apps in a category | [Unified API](./unified-api.md) | Pro add-on (30-day trial) |
+
+The Proxy API is the default for agents. It works on every plan and for all 1,500+ integrations. Truto reads the app live and keeps no copy of the response.
+
+**What counts as a call (all three surfaces).** Each request Truto sends to the app that the app answers with 2xx. Do not loop a failing call: fix the cause first. A list call that follows 3 pages is 3 calls. Free plan: 25,000 calls a month. See [Plans and Billing](./plans-and-billing.md).
+
+**Errors to expect, and the next action.**
+
+| Status, `truto_error_code` | Next action |
+|---|---|
+| 429 with `truto_is_remote_error: true` | The app rate-limited you. Wait `Retry-After` seconds, then retry |
+| 429 without `truto_is_remote_error`, no code | Truto's limit: 50 requests per 10 s per integrated account, 100 per 1 s and 500 per 10 s per API token. Wait `Retry-After` |
+| 429 `free_plan_call_limit` | Free calls used. Add a card in Settings > Billing, or wait for `resets_at` |
+| 429 `truto_app_call_limit` | Free calls on Truto's Google or QuickBooks app used. Add a card, or use your own OAuth app |
+| 402 `free_plan_connection_limit`, `billing_restricted`, `truto_app_balance_empty` | A billing problem. Send the person to Settings > Billing. See [limit errors](./plans-and-billing.md#limit-errors) |
+| 401 or 4xx with `truto_is_remote_error: true` | The app refused. Check the connection status (the account may need to reconnect) and the app's own docs |
+
 ## Proxy API
 
-The proxy API passes requests through to the native API of the underlying integrated tool. Use it when you need access to provider-specific features not covered by the unified API.
+The proxy API passes requests through to the native API of the underlying integrated tool. Use it when you need provider-specific features the unified API does not cover, when the integration has no unified model, or when you have no Pro add-on.
 
 ### Discovering supported resources/methods
 
@@ -93,6 +117,7 @@ curl -X POST "https://api.truto.one/proxy/files?integrated_account_id=$ACCOUNT_I
 ### Gotchas
 
 - Query parameters are forwarded to the native API, including `integrated_account_id` — the provider may ignore unknown params.
+- A `404` usually means a wrong resource name. Run capabilities, or `truto proxy <resource>` for near-match suggestions.
 - The `resource` name must match the native API's resource naming (case-sensitive for some providers).
 - No `/meta` endpoints for proxy API — refer to the provider's documentation.
 
@@ -248,13 +273,15 @@ When to prefer Pattern 2 over Pattern 1:
 
 ### Where Custom Methods Run
 
-Custom methods (both patterns) execute through the same `fetchResourceForIntegratedAccount` pipeline as standard CRUD: `headers`/`query` merging, placeholder substitution, JSONata transforms, pagination, error mapping, and credential refresh all apply. There's no separate "custom handler" runtime — they're regular method configs invoked by a different route.
+Custom methods (both patterns) execute through the same pipeline as standard CRUD: `headers`/`query` merging, placeholder substitution, JSONata transforms, pagination, error mapping, and credential refresh all apply. There's no separate "custom handler" runtime — they're regular method configs invoked by a different route.
 
 ---
 
 ## Batch Requests
 
 Batch requests execute multiple unified or proxy API calls in a single request, with support for dependency graphs between calls.
+
+Billing and gates: each request Truto sends to the app counts as one call, and the batch follows every page of a list, so one batch can be many calls. A batch with a `model/resource` (unified) path needs the unified API gate: without Pro after the trial it fails with `402` `unified_add_on_required`. A proxy resource (one segment) has no such gate. Warn the person before a big batch on Free (25,000 calls a month). See [Plans and Billing](./plans-and-billing.md#what-counts-as-a-call).
 
 ### Endpoint
 
@@ -322,7 +349,7 @@ Batch requests execute multiple unified or proxy API calls in a single request, 
 }
 ```
 
-Results are keyed by resource name. The batch engine automatically follows pagination (using `next_cursor`) for list operations.
+Results are keyed by resource name. The batch engine automatically follows pagination (using `next_cursor`) for list operations. Set a `limit` in `query` and keep lists narrow: every page is a call, and the per-account limit is 50 requests per 10 s.
 
 ### Examples
 

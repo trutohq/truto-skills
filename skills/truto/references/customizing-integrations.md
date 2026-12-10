@@ -1,10 +1,24 @@
 # Customizing Integrations (HTTP-Layer Overrides)
 
-Truto's pre-built integrations ship with sensible defaults for **auth headers**, **pagination**, **rate-limit detection**, and **inbound webhook handling**. When a particular customer's environment needs different behavior — a non-standard auth header, a custom pagination scheme, an unusual rate-limit response, or a webhook payload that needs reshaping — you override that behavior on a per-environment basis without forking the integration.
+Read this when an integration works but behaves wrong in your environment: a call returns the wrong auth error, a list stops after page 1, Truto does not back off when the app throttles, or an inbound webhook is rejected or has the wrong shape. Truto's 1,500+ integrations ship with defaults for **auth headers**, **pagination**, **rate-limit detection**, and **inbound webhook handling**. You override one of these per environment, without forking the integration.
+
+| Symptom | Override | Section |
+|---|---|---|
+| `401` or `403` from the app on every call, or a header the app wants is missing | `authorization` | [§1](#1-override-authorization) |
+| A list returns one page, repeats a page or never ends | `pagination` | [§2](#2-override-pagination) |
+| The app answers 429 (or a custom throttle signal) and Truto does not wait | `rate_limit` | [§3](#3-override-rate-limit-detection) |
+| An inbound webhook is rejected (`400`), unverified, or has the wrong payload shape | `webhook` | [§4](#4-override-inbound-webhook-handling) |
+| You need extra proxy resources or methods | `resources` | [§5](#5-override-resources-full-override-required) |
+| One account only, not the whole environment | `integration_override` on the account | [Common gotchas](#common-gotchas) |
+| The integration is missing or its base config is wrong for everyone | Rebuild it: `truto integrations build` (free on every plan). See [Authoring Integrations](./authoring-integrations.md) | |
+
+**Plan.** Overrides are available on every plan. One part is Pro: a callback URL of your own in an override (your own OAuth redirect domain) fails with `402` `add_on_required` without Pro. A callback of your own also needs your own OAuth app in the same override. See [Plans and Billing](./plans-and-billing.md). Testing an override with a real call counts as an API call for each request Truto sends to the app that the app answers with 2xx (Free: 25,000 a month). A request that fails is free.
+
+**Rate limits.** These overrides change how Truto reads the app's throttling. Truto's own limits do not change: 50 requests per 10 s per integrated account, a `429` with `Retry-After`. A `429` with `truto_is_remote_error: true` came from the app.
 
 This is the HTTP-layer counterpart to [Unified API Customization](./unified-api-customization.md). Where unified customization changes how data is **mapped into your unified shape**, integration customization changes how Truto **talks to the third-party service** in the first place.
 
-> **Mental model.** Each integration has a base config that ships with Truto. Each `environment-integration` row is the per-environment install of that integration; its `override` object is applied over the base config at runtime. **`PATCH` / `update` replace the stored `override` column wholesale** — always send the complete override object (existing keys + your changes). The CLI `override-*` helpers (auth / pagination / rate_limit / webhook) fetch + shallow-merge one slot for you; for `resources`, you must assemble the full override yourself.
+> **Mental model.** Each integration has a base config that ships with Truto. Each `environment-integration` row is the per-environment install of that integration; its `override` object is applied over the base config at runtime. **`PATCH` / `update` replace the stored `override` wholesale** — always send the complete override object (existing keys + your changes). The CLI `override-*` helpers (auth / pagination / rate_limit / webhook) fetch + shallow-merge one slot for you; for `resources`, you must assemble the full override yourself.
 
 > **JSONata.** Every override field that takes an expression uses JSONata. For the per-field scope variables and function reference, see [truto-jsonata: Usage in Truto §4 — Environment integration overrides](../../truto-jsonata/references/usage-in-truto.md#4-environment-integration-overrides--auth-pagination-rate-limit-webhooks).
 
@@ -284,7 +298,7 @@ Use `override.resources` when an environment needs extra proxy resources or meth
 
 ### Contract: replace, not merge
 
-Both the API (`PATCH /environment-integration/:id`) and CLI `update -b '{"override":...}'` **replace** the stored `override` column with whatever you send. They do not deep-merge.
+Both the API (`PATCH /environment-integration/:id`) and CLI `update -b '{"override":...}'` **replace** the stored `override` with whatever you send. They do not deep-merge.
 
 Sending only `{"override":{"resources":{"new_a":{...}}}}` wipes every other override slot **and** every resource you omitted.
 
@@ -368,7 +382,7 @@ truto unified <model> <resource> -a "$ACCOUNT_ID" -v -o json
 truto proxy <resource> -a "$ACCOUNT_ID" -v -o json
 ```
 
-`-v` prints the outbound request and inbound response to stderr — you can verify the new auth header is attached, that pagination is being walked correctly, and that rate-limit back-offs trigger when expected.
+Each test call counts as an API call when the app answers 2xx, so test on one small list (`--limit`) and not on a full export. `-v` prints the outbound request and inbound response to stderr — you can verify the new auth header is attached, that pagination is being walked correctly, and that rate-limit back-offs trigger when expected.
 
 For inbound webhooks, the easiest check is to:
 
@@ -376,13 +390,13 @@ For inbound webhooks, the easiest check is to:
 2. Tail your outbound webhook subscriber logs for the resulting `record:*` event.
 3. Confirm the `payload_transform` produced the shape you expected.
 
-If the third-party app supports a "test event" or "send sample webhook" button (Slack, HubSpot, GitHub all do), use that — much faster than waiting for a real change.
+If the third-party app supports a "test event" or "send sample webhook" button (Slack, HubSpot, GitHub all do), use that — much faster than waiting for a real change. Inbound webhooks from apps are always accepted and never count as API calls; an override only changes how Truto verifies and reshapes them.
 
 ---
 
 ## Direct HTTP API
 
-`PATCH /environment-integration/:id` **replaces** the `override` column with the body you send — same as CLI `update`. The `override-*` helpers are the only path that fetch+merge for you (one slot at a time).
+`PATCH /environment-integration/:id` **replaces** the `override` with the body you send — same as CLI `update`. The `override-*` helpers are the only path that fetch+merge for you (one slot at a time).
 
 ```bash
 # Wrong — wipes every override key not listed

@@ -1,10 +1,12 @@
 # Data-Plane Commands
 
-These commands access third-party data through integrated accounts. All require `-a, --account <id>` (integrated account ID).
+These commands read and write a customer's app data through an integrated account (a connection). All require `-a, --account <id>`.
+
+**Cost and plan.** Each request Truto sends to the app that the app answers with a 2xx is one billed API call (on Free, the 25,000 counter counts every request, whatever the app answers, so fix a failing call instead of retrying it in a loop). A call that pages or fans out counts each successful request. Free allows 25,000 calls a month. `proxy`, `custom` and `batch` work on every plan. `unified` needs the Pro add-on (30-day trial on Free): after the trial it returns 402 `unified_add_on_required`, so use `proxy` instead. `jsonata eval` and `unified test-mapping` send no request to the app and are free. Plans and limit errors: [Plans and Billing](../../truto/references/plans-and-billing.md); error table: [Querying Data](querying-data.md#plan-and-rate-limit-errors). A 429 with `Retry-After` is a rate limit: wait, then retry once the rate is lower (50 requests per 10 s per integrated account).
 
 ## Step 0: Discover capabilities first
 
-**Before running any command on this page, run capabilities for the target account.** It tells you which resources and methods this integration actually exposes — every argument you'll pass below should be copied out of its response. Skipping this step is the #1 cause of `404` errors and hallucinated commands.
+**Before you run any command on this page, run capabilities for the target account.** It lists the resources and methods this integration exposes. Copy every argument below out of its response. Skipping this step is the main cause of `404` errors and wrong commands. Capabilities is not a billed call.
 
 ```bash
 ACCOUNT=<integrated-account-uuid>
@@ -23,7 +25,7 @@ For the full capabilities reference, response shape, copyable templates per meth
 
 ## Unified API (`truto unified`)
 
-Access normalized resources across integrations using unified model schemas. Provides consistent field names regardless of which integration is connected (e.g., HubSpot, Salesforce, and Pipedrive all use the same `crm/contacts` schema).
+Read and write normalized resources through a unified model schema: one set of field names for every integration in a category (HubSpot, Salesforce and Pipedrive all use the same `crm/contacts` schema). Needs the Pro add-on (30-day trial). Use `proxy` when you need native fields or have no Pro.
 
 ```bash
 truto unified <model> <resource> [id] -a <account-id> [options]
@@ -99,7 +101,7 @@ truto unified crm contacts -a <account-id> -q "limit=10,status=active"
 echo '{"first_name":"Test"}' | truto unified crm contacts -m create -a <account-id> --stdin
 ```
 
-> **Common LLM mistake:** passing the resource ID as `-d <id>` because it feels like "the thing I'm getting." There is no `-d` flag. The ID is **always** positional: `truto unified crm contacts crd_xxx -m get -a $ACCOUNT`. Misusing `-d` returns `error: unknown option '-d'`.
+> **Common mistake:** passing the resource ID as `-d <id>` because it feels like "the thing I'm getting." There is no `-d` flag. The ID is **always** positional: `truto unified crm contacts crd_xxx -m get -a $ACCOUNT`. Misusing `-d` returns `error: unknown option '-d'`.
 
 ### How Methods Map to HTTP
 
@@ -248,7 +250,7 @@ truto unified test-mapping \
 
 ## Proxy API (`truto proxy`)
 
-Access raw integration resources without schema normalization. Returns the integration's native field names and data structures.
+Call an integration's own resources with its native field names and structures. No schema normalization. Works on every plan and for every integration.
 
 ```bash
 truto proxy <resource> [id] -a <account-id> [options]
@@ -284,7 +286,7 @@ When a proxy call returns 404, the CLI automatically re-runs capabilities for th
 | `Run \`truto capabilities --type proxy to list available resources.`                                            | Capabilities call also failed (network/auth). Run it manually first.       |
 
 
-This safety net is on by default. It runs against the same `/integrated-account/<id>/capabilities` endpoint, so it adds one HTTP round-trip per 404 — but it eliminates almost all blind retries.
+This safety net is on by default. It calls `/integrated-account/<id>/capabilities`, so it adds one HTTP round-trip per 404, and that round-trip is not a billed call.
 
 ### Examples
 
@@ -355,7 +357,7 @@ truto custom /my-endpoint -a <account-id> -H "X-Custom-Header=value"
 echo '{"data":true}' | truto custom /my-endpoint -m POST -a <account-id> --stdin
 ```
 
-A path with a `.` or `..` segment (also percent-encoded), or one the URL parser would resolve outside `/custom`, is refused before anything is sent: it would leave `/custom` for another route. The parser reads `\` as `/` and drops tabs and a trailing space, so `/..\integration/x`, `/%2e%2e\integration/x` and `'.. '` are refused too.
+Use it only when the path is not a mapped resource (check `truto capabilities` first). A path with a `.` or `..` segment (also percent-encoded), or one the URL parser would resolve outside `/custom`, is refused before anything is sent: it would leave `/custom` for another route. The parser reads `\` as `/` and drops tabs and a trailing space, so `/..\integration/x`, `/%2e%2e\integration/x` and `'.. '` are refused too.
 
 Default output format is `json` (not `table`).
 
@@ -363,7 +365,7 @@ Default output format is `json` (not `table`).
 
 ## Batch (`truto batch`)
 
-Execute multiple resource operations in a single request.
+Run several resource operations for one account in a single request. Each operation that the app answers with a 2xx is a billed call, the same as if you ran it alone.
 
 ```bash
 truto batch [file] [-b <json>] [--stdin]
@@ -408,12 +410,9 @@ For proxy resources, set `persist: true` to include results in the response.
 
 ## When to Use Which
 
-
-| Command   | Use when...                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------------- |
-| `unified` | You want consistent field names across integrations (e.g., all CRMs use the same contacts schema) |
-| `proxy`   | You need integration-specific fields not in the unified schema                                    |
-| `custom`  | You need arbitrary API paths the integration exposes but aren't mapped as resources               |
-| `batch`   | You need multiple operations in a single request                                                  |
-
-
+| Command   | Use when...                                                                                       | Plan |
+| --------- | ------------------------------------------------------------------------------------------------- | --- |
+| `proxy`   | Default. You need the app's own fields, or the integration has no unified model                   | Every plan |
+| `unified` | You want consistent field names across integrations (e.g., all CRMs use the same contacts schema) | Pro add-on (30-day trial) |
+| `custom`  | You need arbitrary API paths the integration exposes but that are not mapped as resources         | Every plan |
+| `batch`   | You need multiple operations for one account in a single request                                  | Same as its operations |

@@ -78,10 +78,10 @@ Per-method rows (have `resource` and `method`):
 
 | Type | Content format | Purpose |
 |------|---------------|---------|
-| `description` | plain text | One-sentence summary of what the method does |
+| `description` | plain text | One-sentence summary of what the method does. Becomes the MCP tool description agents read; a method with none exposes no MCP tool |
 | `query_schema` | YAML string (JSON Schema) | Schema for query parameters |
 | `body_schema` | YAML string (JSON Schema) | Schema for request body |
-| `response_schema` | YAML string (JSON Schema) | Schema for the response shape (post `response_path` unwrap, per-record). Consumed by the SuperAI / MCP toolset so LLMs know which fields the method returns. |
+| `response_schema` | YAML string (JSON Schema) | Schema for the response shape (post `response_path` unwrap, per-record). Consumed by the MCP toolset (each connected account's MCP server) so agents know which fields the method returns. |
 
 Integration-wide rows (no `resource` or `method`):
 

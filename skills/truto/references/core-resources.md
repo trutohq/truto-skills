@@ -1,8 +1,10 @@
 # Core Resources
 
+The objects behind Truto, in order of ownership: team, environment, integration (installed as an environment integration), tenant, integrated account. Calls to apps (unified, proxy, custom, MCP, sync jobs) always run against one integrated account. List and get calls on these resources go to Truto, not to an app, so they do not count as API calls. See [Plans and Billing](./plans-and-billing.md) for what counts.
+
 ## Environments
 
-An environment is an isolated workspace that scopes all resources — integrations, accounts, sync jobs, webhooks, etc. API tokens are tied to a single environment.
+An environment is an isolated workspace that scopes all resources — integrations, accounts, sync jobs, webhooks, etc. API tokens are tied to a single environment. Use separate environments for development, staging and production (Free has 3; the Pro add-on allows up to 5; Enterprise is unlimited).
 
 ### Endpoints
 
@@ -14,7 +16,7 @@ An environment is an isolated workspace that scopes all resources — integratio
 | `PATCH` | `/environment/:id` | Update an environment |
 
 
-> **Note:** Environments are created through the Truto Dashboard, not via API.
+> **Note:** Environments are created through the Truto Dashboard, not via API. Sign-up creates the first one.
 
 ### Fields
 
@@ -67,7 +69,7 @@ See [Standard Response Envelopes](./unified-api.md#standard-response-envelopes) 
 
 ## Teams
 
-A team is the top-level organizational unit. Each team has one or more environments and users. Teams are primarily managed through the Truto Dashboard or CLI.
+A team is the top-level organizational unit. Each team has one or more environments and users. Plan, billing and verification belong to the team. Teams are primarily managed through the Truto Dashboard or CLI.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -76,11 +78,13 @@ A team is the top-level organizational unit. Each team has one or more environme
 | `PATCH` | `/team/:id` | Update a team |
 | `POST` | `/team/:id/invite` | Invite a user (admin only) |
 
+`GET /team` and `GET /team/:id` return `is_verified`. Until a team is verified, end users see "Truto has not verified <team>" on the connect screen, and the team cannot remove Truto branding, even with Pro. A team admin verifies the team by adding a card in the dashboard (Settings > Billing). `truto whoami -o json` shows `team_verified` (CLI 1.0.50 and later). See [Verify your team](./plans-and-billing.md#verify-your-team). `/billing/*` endpoints refuse API tokens (`403`): billing is dashboard-only.
+
 ---
 
 ## Integrations
 
-An integration represents a third-party tool (e.g., Salesforce, Jira, Slack). Integrations define the authentication method, API configuration, and available resources.
+An integration represents a third-party tool (e.g., Salesforce, Jira, Slack). Integrations define the authentication method, API configuration, and available resources. The catalog has 1,500+ integrations, all available on every plan. To find one by name, use `GET /integration?name=<name>` or `truto integrations list --name <name> -o json`. If an integration is missing, build it from the app's API docs with `truto integrations build` (free on every plan; see [Authoring Integrations](./authoring-integrations.md)), or ask Truto to build it (48 hours).
 
 ### Endpoints
 
@@ -189,7 +193,12 @@ POST is idempotent — if the integration is already installed, the existing rec
 
 ## Integrated Accounts
 
-An integrated account is a connected instance of an integration for a specific tenant (your end-user). It holds credentials, configuration, and connection status.
+An integrated account (also called a connection) is a connected instance of an integration for a specific tenant (your end-user). It holds credentials, configuration, and connection status.
+
+- Connections are free. Free allows up to 25 active connections (3 each on Truto's Google and QuickBooks apps); Pay as you go has no limit. Over the limit, a new connection gets `402 free_plan_connection_limit` (after a 7-day grace). `402 billing_restricted` pauses new connections after 14 days unpaid; existing accounts keep working.
+- Every call to an app for the account (unified, proxy, custom, MCP, sync job) is one API call per successful request. Rate limit: 50 requests per 10 s per integrated account, `429` with `Retry-After` above it.
+- Truto refreshes OAuth tokens 1 to 3 minutes before expiry, one refresh per account under a lock. You do not need to refresh them. An account with bad credentials goes to an error status: reconnect it ([Connection Flow](./connection-flow.md#reconnecting-an-existing-account)).
+- Credentials are AES-256 encrypted, or kept in your own key store (Pro).
 
 ### Endpoints
 
@@ -221,7 +230,7 @@ curl https://api.truto.one/integrated-account \
 | ---------------- | ------- | ----------------------- |
 | `tenant_id`      | string  | Filter by tenant        |
 | `environment_id` | uuid    | Filter by environment   |
-| `is_sandbox`     | boolean | Kept for older callers; sandbox accounts can no longer be created (removed 2026-11-10) |
+| `is_sandbox`     | boolean | Legacy filter, kept for older callers. New accounts are never sandbox accounts |
 
 
 ### Create an Integrated Account

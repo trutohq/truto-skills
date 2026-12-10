@@ -17,7 +17,9 @@
 
 ## Error path
 
-A `402` with `truto_error_code: unified_add_on_required` is a plan gate, not a mapping bug: unified APIs are part of the Pro add-on (a 30-day trial on Free). Stop here: the fix is Pro in the dashboard's Settings > Billing, or the Proxy API ([Plans and Billing](../../truto/references/plans-and-billing.md)). Other plan-limit `402`/`429` codes are listed there too.
+A `402` with `truto_error_code: unified_add_on_required` is a plan gate, not a mapping bug: the catalog unified APIs are part of the Pro add-on (a 30-day trial on Free; installs stop on day 31, and calls on what is installed keep working 7 more days). Stop here: the fix is Pro in the dashboard's Settings > Billing, or the Proxy API for the same data (it is on every plan). A custom unified model also needs Pro (`402 add_on_required`). All plan-limit `402`/`429` codes: [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors); plan facts: [Plans and Billing](../../truto/references/plans-and-billing.md).
+
+A unified call that sends 3 requests to the app (for example 3 pages) counts as 3 API calls, so a list with many pages spends the Free plan's monthly calls faster than it looks.
 
 Otherwise read `truto_error_insight` ([full key reference](./error-and-evidence-model.md#truto_error_insight-unified-api)). It's almost always self-diagnosing:
 

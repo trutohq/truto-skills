@@ -1,6 +1,16 @@
 # Datastores
 
-Datastores are external storage destinations for sync job output. Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone. The MongoDB Data API type (`mongo_data_api`) was removed because MongoDB ended the Atlas Data API: a stored one still lists and reads, but can't be created, edited or tested. A `qdrant` datastore answers `400` "qdrant datastores are not available on this deployment" on create, test, and an update that keeps the type.
+Use a datastore when a sync job must copy a customer's data into storage you own (a bucket, a warehouse, a vector index). Truto is pass-through by default and keeps no copy of customer records; a datastore is how you opt in to keeping one, in your own account. If you only need records pushed to your backend, use a webhook destination on the sync job instead ([Sync Jobs](./sync-jobs.md#webhook-destination)).
+
+Supported types: Amazon S3, Google Cloud Storage, Azure Blob Storage, Postgres, BigQuery, Snowflake and Pinecone. The MongoDB Data API type (`mongo_data_api`) was removed because MongoDB ended the Atlas Data API: a stored one still lists and reads, but can't be created, edited or tested. A `qdrant` datastore answers `400` "qdrant datastores are not available on this deployment" on create, test, and an update that keeps the type.
+
+## Plan and limits
+
+- Datastores are part of the Pro add-on ([Plans and Billing](./plans-and-billing.md)). Without Pro, after the 30-day trial, `POST /datastore` returns `402` `add_on_required` (`required_add_on: datastores`). Fix: turn Pro on in Settings > Billing (a team admin; an API token cannot). Until then, send sync output to a webhook destination.
+- Records a sync job writes to a datastore count the same as any sync: every successful request Truto sends to the customer's app is one API call ([what counts](./plans-and-billing.md#what-counts-as-a-call)). Writes to your own bucket or database are not Truto API calls.
+- Sync runs have plan caps on some plans (`429` `plan_daily_limit`, `plan_concurrent_sync_runs`); see [limit errors](./plans-and-billing.md#limit-errors).
+
+CLI: `truto datastores list|get|create|update|delete|test`.
 
 ## Endpoints
 
@@ -97,6 +107,7 @@ Note that `api_key`, `secret_access_key`, and similar credential fields are not 
 
 ## Gotchas
 
-- Datastore credentials are stripped from GET responses.
+- `402` `add_on_required` on create means no Pro. See [Plan and limits](#plan-and-limits).
+- Datastore credentials are stripped from GET responses. Keep your own copy; you cannot read them back.
 - Test operations (`POST /:id/test/:method`) work for every supported type. A `mongo_data_api` or `qdrant` datastore returns `400`. `truto datastores test` calls `listObjects`, so it tests only S3, GCS and Azure Blob Storage; test Postgres, BigQuery, Snowflake and Pinecone with `POST /datastore/:id/test/testConnection`.
 - PATCH merges the existing config with the new values (deep merge), then validates the merged result.

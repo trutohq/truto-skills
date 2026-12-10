@@ -1,25 +1,63 @@
 ---
 name: truto-integrations-build
 description: >-
-  Generate a new Truto integration definition end-to-end from API docs
-  (OpenAPI, Postman, Mintlify, GraphQL, or generic doc site) using the agentic
-  `truto integrations build` loop, then review, apply, and lint the result. Use
-  when the user asks to build, scaffold, or author a new Truto integration,
-  mentions `integrations build`, `integrations apply`, `integrations lint`, or
-  wants to convert vendor API docs into a Truto IntegrationFile.
-whenToUse: Building new integrations from vendor API docs via truto integrations build. Not for debugging live workspace issues.
+  Build, scaffold or author a new Truto integration from vendor API docs
+  (OpenAPI, Postman, Mintlify, GraphQL or any doc site) with `truto integrations
+  build`, then lint, apply and publish it. Use when an app is missing from
+  Truto's 1,500+ integrations, or the user mentions `integrations build`,
+  `integrations apply`, `integrations lint`, `--continue`, `--recheck`, an
+  IntegrationFile, or converting vendor API docs into an integration. Free on
+  every plan.
+whenToUse: An app the customer needs is not in Truto's catalog, or an integration definition needs new methods, fixes or docs. Not for debugging live accounts, calling an integration, or building unified mappings.
 ---
 
 # Truto Integrations Build
 
-Use this skill when the user wants to **create or refine a Truto integration definition** from vendor API documentation. The `build` command drives an LLM-powered loop that discovers endpoints, generates config, and produces a single JSON artifact (the **IntegrationFile**) that can be linted and applied to the Truto platform.
+Truto is integration infrastructure that connects SaaS products and AI agents to any app. It has 1,500+ integrations. When an app is not in the catalog, this skill builds it from the app's API docs with the Truto CLI and your coding agent. `truto integrations build` is free on every plan (Free included). The alternative is to ask Truto to build it (48 hours).
 
-This skill covers **build -> optional edit -> apply -> eligible read verification**. Fresh checks and reports are automatic; lint/recheck are optional inspection tools. It does NOT cover:
+The `build` command runs an LLM loop. It finds endpoints, writes the config, and saves one JSON artifact: the **IntegrationFile**. You lint it, then apply it to the team.
 
-- The `integration.config` field-by-field schema reference -- see [authoring-integrations.md](../truto/references/authoring-integrations.md) in the `truto` skill.
+## When to use this skill
+
+| Situation | Do this |
+|-----------|---------|
+| App not in the catalog (`truto integrations list --name <app> -o yaml` finds nothing) | Build it here |
+| Integration exists but lacks a method, or a method is wrong | Build with the existing slug (see [Iterating](#iterating-on-an-existing-integration)) or `--refine` |
+| Integration exists, one endpoint is missing and you only need to call it once | Use the Proxy or Custom API with the live account (see [truto-cli](../truto-cli/SKILL.md)); no build needed |
+| Method docs or schemas are weak | `--docs-only` |
+| Live account returns errors or wrong data | Not this skill: debug with [truto-cli](../truto-cli/SKILL.md) |
+| Map the integration to a unified model (crm, ats, hris) | Use [truto-unified-mappings](../truto-unified-mappings/SKILL.md) after this build |
+
+This skill covers **build -> optional edit -> apply -> eligible read verification**. Fresh checks and reports are automatic; lint and recheck are optional inspection tools. It does NOT cover:
+
+- The `integration.config` field-by-field schema -- see [authoring-integrations.md](../truto/references/authoring-integrations.md) in the `truto` skill.
 - General CLI auth, profiles, data-plane commands -- see the [truto-cli](../truto-cli/SKILL.md) skill.
 - Per-environment overrides -- see [customizing-integrations.md](../truto/references/customizing-integrations.md).
 - JSONata in config expressions -- see the [truto-jsonata](../truto-jsonata/SKILL.md) skill.
+
+## Plan, cost and limits
+
+Plan facts live in [plans-and-billing.md](../truto/references/plans-and-billing.md). What matters here:
+
+| Item | Rule |
+|------|------|
+| Build, lint, apply, recheck | Free on every plan. Truto does not charge for them. |
+| LLM and crawl cost | You pay your own Anthropic, Fireworks and Firecrawl keys. Cap it with `--max-pages`, `--no-companion-docs`, `--source-tier openapi-only` (see [Troubleshooting and cost control](#troubleshooting-and-cost-control)). |
+| New integration visibility | Private (`sharing: deny`) and beta. It is usable by your team only until you publish. |
+| Test-account read checks | Each request Truto sends to the app that gets a 2xx is one API call on your plan (25,000 a month free on Free). Do not loop a failing call: fix the cause first. The per-account limit is 50 requests / 10 s. |
+| Connecting a test account | Free. A connection counts toward the Free limit of 25 active connections. |
+| Management calls (apply, get, update) | They use your API token: 100 requests / 1 s and 500 / 10 s per token. On 429 wait `Retry-After`, then retry. |
+| Pro-only features | Custom unified models, datastores, log streaming, SSO, your own key store, a custom OAuth callback domain: `402 add_on_required` without Pro (after the 30-day trial). Building and using a proxy integration needs none of them. |
+
+Plan-limit errors you can meet while verifying with a live account:
+
+| Error | Action |
+|-------|--------|
+| 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Skip live verification, or ask the person to add a card (dashboard Settings > Billing), or wait for `resets_at`. |
+| 402 `free_plan_connection_limit` | Over 25 active connections on Free. Delete an unused connection, or add a card. |
+| 429 `truto_app_call_limit` | Truto's Google or QuickBooks app free calls are used. Add a card, or use the person's own OAuth app. |
+| 429 without `truto_is_remote_error` | Truto's own limit. Wait `Retry-After`. |
+| 429 with `truto_is_remote_error: true` | The app's own limit. Wait `Retry-After`; the integration's `rate_limit` config should detect it (see [Known Mistakes](references/known-mistakes.md)). |
 
 ---
 
@@ -31,15 +69,22 @@ This skill covers **build -> optional edit -> apply -> eligible read verificatio
 
 ```bash
 curl -fsSL https://cli.truto.one/install.sh | bash
-truto login --token <your-api-token>
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
 irm https://cli.truto.one/install.ps1 | iex
-truto login --token $env:TRUTO_API_TOKEN
 ```
+
+Get access in this order, and stop at the first that works:
+
+1. `truto whoami -o json` -- already signed in? Use it. (`TRUTO_API_TOKEN` also works.)
+2. `truto login -p <profile>` -- the person has an account; they approve in the browser. Add `--no-browser` on SSH or headless machines.
+3. No account yet: the person runs `truto signup` (free, work email, no card). An agent cannot finish the sign-up captcha. Agent registration by email is in https://truto.one/auth.md.
+4. CI or no browser: `truto login --token <your-api-token>` (Windows: `truto login --token $env:TRUTO_API_TOKEN`).
+
+Apply writes to the team the token belongs to, in one environment. Check `truto whoami -o json` for the team first.
 
 ### 2. Store API keys and config directory in your profile
 
@@ -65,7 +110,7 @@ Each key's resolution order: `--flag` > environment variable (`$ANTHROPIC_API_KE
 
 ## The workflow
 
-Build, optionally edit the artifact, prepare, then apply the prepared plan once the human approves it:
+Build, optionally edit the artifact, prepare, then apply the prepared plan once the human approves it. Apply has no `--yes`: a plain `apply <file>` writes at once, so always `--prepare` first.
 
 ```bash
 # 1. Build — generates <slug>.integration.json from API docs
@@ -375,6 +420,8 @@ The static auditor runs several checks that shape the build output:
 
 ## Troubleshooting and cost control
 
+These flags cut your own LLM and crawl spend. They do not change Truto billing.
+
 | Flag | Effect |
 |------|--------|
 | `--no-firecrawl` | Skip Firecrawl entirely; use only higher-tier sources (`llms-full.txt`, `.md` trick, etc.). Also disables `web_search` / `web_fetch` under `--llm-provider fireworks` |
@@ -455,6 +502,7 @@ See [references/troubleshooting.md](references/troubleshooting.md) for source-ti
 
 ## Related skills
 
+- **[truto-unified-mappings](../truto-unified-mappings/SKILL.md)** -- next step after this build: map the integration's proxy resources to a unified model (unified APIs need the Pro add-on or the 30-day trial)
 - **[truto-cli](../truto-cli/SKILL.md)** -- general CLI admin, discovery, data-plane commands
 - **[truto](../truto/SKILL.md)** -- application code integration; `authoring-integrations.md` has the full `integration.config` schema reference
 - **[truto-jsonata](../truto-jsonata/SKILL.md)** -- JSONata expressions used in config fields (auth headers, pagination, rate-limit detection, webhook handling)

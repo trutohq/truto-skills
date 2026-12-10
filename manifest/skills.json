@@ -3,55 +3,55 @@
     {
       "id": "truto",
       "title": "truto",
-      "whenToUse": "Explain or use Truto's core concepts and APIs — unified/proxy/custom APIs, webhooks, OAuth connection flows, integrated accounts, environments, and tenants — what they are, how to call them (e.g. /unified/{model}/{resource}?integrated_account_id=…), and how to set them up. Also plans, pricing, team verification and plan-limit errors.",
+      "whenToUse": "Truto, api.truto.one, unified API, proxy API, custom API, integrated account, connection, tenant, environment, link token, Truto Link, connection flow, webhook, MCP server, sync job, capabilities, plans, pricing, free plan, Pay as you go, Pro add-on, billing, team verified, rate limit, plan limit, 402 add_on_required, 402 unified_add_on_required, 429 free_plan_call_limit. Use to explain how a Truto concept works, to write backend code that calls Truto, and to answer which plan a feature needs.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto/SKILL.md"
     },
     {
       "id": "truto-api-conventions",
       "title": "truto-api-conventions",
-      "whenToUse": "Truto API URL patterns, Bearer auth, pagination, idempotency keys, admin list filter syntax. Read before call_platform_api on unfamiliar endpoints.",
+      "whenToUse": "About to call, write code for, or debug any api.truto.one endpoint — URL shape, auth header, pagination, Idempotency-Key, filter syntax, 429 or 402 handling, which API (Proxy or unified) to use, and read before call_platform_api on an unfamiliar endpoint.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-api-conventions/SKILL.md"
     },
     {
       "id": "truto-cli",
       "title": "Truto CLI",
-      "whenToUse": "Terminal admin with the Truto CLI — list integrations, connect accounts, export data, debug API calls, run integration build loops locally.",
+      "whenToUse": "truto command, truto login, truto signup, truto whoami, truto capabilities, truto proxy, truto unified, truto export, truto logs, truto integrations build, 429 or 402 plan-limit error from the CLI, terminal admin and debugging of Truto accounts, integrations, sync jobs, webhooks and MCP tokens.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-cli/SKILL.md"
     },
     {
       "id": "truto-integrations-build",
       "title": "truto-integrations-build",
-      "whenToUse": "Building new integrations from vendor API docs via truto integrations build. Not for debugging live workspace issues.",
+      "whenToUse": "An app the customer needs is not in Truto's catalog, or an integration definition needs new methods, fixes or docs. Not for debugging live accounts, calling an integration, or building unified mappings.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-integrations-build/SKILL.md"
     },
     {
       "id": "truto-jsonata",
       "title": "truto-jsonata",
-      "whenToUse": "JSONata in mappings, env-integration overrides, sync jobs, workflows, daemon jobs — read before writing expressions or using $ functions; covers @truto/truto-jsonata builtins.",
+      "whenToUse": "Before you write or edit any JSONata string in Truto config (mappings, env-integration overrides, sync job transform/run_if, workflows, daemon job args_validation, scheduled action run_if), or use a $function (base64, digest, sign, groupBy, mapValues, convertQueryToSql, Markdown/Notion/Slack conversions, XML/CSV/Parquet). Test with `truto jsonata eval` before you save.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-jsonata/SKILL.md"
     },
     {
       "id": "truto-link-sdk",
-      "title": "Truto Link SDK",
-      "whenToUse": "Frontend connection UI with @truto/truto-link-sdk — authenticate users, RapidForm, file pickers, embedding the link flow.",
+      "title": "truto-link-sdk",
+      "whenToUse": "Building the customer-facing connect flow for a SaaS product — Connect button, @truto/truto-link-sdk, link token route, authenticate(), rapidForm(), showFilePicker(), connect errors (closed, blocked, app_credentials_not_configured), \"Truto has not verified\" banner, white-label Connect UI.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-link-sdk/SKILL.md"
     },
     {
       "id": "truto-operator",
       "title": "truto-operator",
-      "whenToUse": "Operating/debugging a live workspace — triage vague reports; debug proxy, unified/mapping, sync-job, webhook, and integrated-account failures; create/generate and test-run sync jobs (V1–V4); make safe, approval-gated admin changes. Default entry point for any production issue or proposed config write.",
+      "whenToUse": "Production issue in a connected workspace — vague report (\"Salesforce isn't working\"), failing proxy/unified/MCP call, rate limit or plan-limit error (402/429), stuck or empty sync job, webhook not delivered, account needs reauth, or any proposed config write. Default entry point for debugging and for admin changes.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-operator/SKILL.md"
     },
     {
       "id": "truto-quickstart",
       "title": "truto-quickstart",
-      "whenToUse": "A new Truto user just ran truto login and truto skills install and told you to read this skill - pick apps from the codebase, install them, connect a test account, make a first call, then build the integration into their product or agent.",
+      "whenToUse": "Read right after `truto login` / `truto signup` and `truto skills install`, when the person says they are starting with Truto, \"set up Truto\", \"connect an app\", \"add an integration to our product\", or \"give our agent tools in customer accounts\". Not for an existing integration that is already running; use `truto`, `truto-cli` or `truto-operator`.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-quickstart/SKILL.md"
     },
     {
       "id": "truto-unified-mappings",
       "title": "truto-unified-mappings",
-      "whenToUse": "Generating unified API mapping rows (JSONata) for an integration via truto unified-mappings build — validate and apply mapping config.",
+      "whenToUse": "Mapping an integration's proxy resources into a unified model (one schema across apps in a category). Not for building the integration itself, or for a one-off response shape (use the Proxy API).",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-unified-mappings/SKILL.md"
     }
   ]

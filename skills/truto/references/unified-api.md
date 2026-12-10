@@ -1,6 +1,16 @@
 # Unified API
 
-The unified API provides standardized CRUD endpoints across integrations. Regardless of which third-party tool is connected, the request and response schemas are consistent.
+Use the unified API when your code must read or write one category of apps (CRM, ticketing, HRIS, ATS, accounting and more) with one schema, whichever app the customer connected. Truto ships 29 pre-built unified APIs over its 1,500+ integrations. Each request goes live to the customer's app; Truto keeps no copy of the records.
+
+| You want | Use |
+|---|---|
+| One schema across many apps in a category | Unified API (this file) |
+| A field or feature that the unified schema does not cover, or an app with no unified model | [Proxy API](./proxy-and-custom-api.md): the app's own API, on every plan |
+| A different shape from the pre-built one | [Unified API Customization](./unified-api-customization.md) |
+
+**Plan gate.** The catalog unified APIs are part of the Pro add-on (every team gets a 30-day trial). After the trial, without Pro, a unified call fails with `402` `unified_add_on_required`. Fix: turn on Pro in the dashboard (Settings > Billing), or call the same app through the Proxy API. See [Plans and Billing](./plans-and-billing.md).
+
+**What counts as a call.** Each request Truto sends to the app that the app answers with 2xx. One unified list call that follows 3 pages is 3 calls. Do not loop a failing call: fix the cause first. Free plan: 25,000 calls a month (`429` `free_plan_call_limit` when used up).
 
 ## Discovering supported resources/methods
 
@@ -23,7 +33,7 @@ https://api.truto.one/unified/{model_name}/{resource_name}
 
 ## Required Parameter
 
-Every unified API call requires `integrated_account_id` as a query parameter (unless using an integrated account token, where it's inferred):
+Every unified API call requires `integrated_account_id` (the customer's connected account, also called a connection) as a query parameter. With an integrated account token it is inferred:
 
 ```
 ?integrated_account_id=<uuid>
@@ -188,16 +198,34 @@ All error responses share the same JSON shape:
 
 Stack traces are never returned in production. Common status codes:
 
-| Status | Meaning |
-|--------|---------|
-| 400 | Bad request (validation failed, malformed body) |
-| 401 | Missing or invalid authentication |
-| 403 | Authenticated but not allowed (e.g. integrated-account token hitting a disallowed endpoint) |
-| 404 | Resource not found |
-| 405 | Method not allowed |
-| 409 | Conflict (e.g. duplicate resource) |
-| 429 | Rate limited |
-| 500 | Internal server error |
+| Status | Meaning | Next action |
+|--------|---------|---|
+| 400 | Bad request (validation failed, malformed body) | Read `details.failures`; fix the body or query |
+| 401 | Missing or invalid authentication | Check the token and its environment |
+| 402 | A plan gate. `truto_error_code` says which: `unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `truto_app_balance_empty`, `billing_restricted` | See [Plans and Billing](./plans-and-billing.md#limit-errors). For `unified_add_on_required`, turn on Pro or use the Proxy API |
+| 403 | Authenticated but not allowed (e.g. integrated-account token hitting a disallowed endpoint) | Use an API token, or a different endpoint |
+| 404 | Resource not found | Check the route against capabilities |
+| 405 | Method not allowed | Check `methods[]` in capabilities |
+| 409 | Conflict (e.g. duplicate resource) | Read before you write |
+| 429 | Rate limited, or a plan limit. See below | Rate limit: wait for `Retry-After`, then retry. Plan limit: see below |
+| 500 | Internal server error | Retry once; then report |
+
+### Rate limits and 429
+
+A rate-limit `429` carries `Retry-After` (seconds): wait, then retry. Do not retry in a tight loop. A plan-limit `429` has a `truto_error_code`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at`. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `402` is never retried.
+
+| Scope | Limit |
+|---|---|
+| Per API token | 100 requests per 1 s and 500 per 10 s |
+| Per integrated account (unified, proxy, custom) | 50 per 10 s |
+| Per source IP | 2,000 per 10 s |
+| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s, across the team. `Retry-After: 10` |
+
+How to read a 429:
+
+- `truto_is_remote_error: true`: the app itself rate-limited the call. Back off by `Retry-After`. The app's own limit state may come back in `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset` headers.
+- No `truto_is_remote_error`: it is Truto's own limit. If `truto_error_code` is present, it is a plan limit (`free_plan_call_limit`, `truto_app_call_limit`, `spend_limit_reached`, `plan_daily_limit`): see [Plans and Billing](./plans-and-billing.md#limit-errors) for the fix. If not, you hit a limit in the table above: slow down.
+- A `429` that says "overloaded" has `Retry-After` of 30 to 90 s.
 
 ## Meta Endpoints
 
@@ -263,10 +291,10 @@ Returns additional fields:
 
 ## SuperQuery
 
-When `truto_super_query` is set, the list endpoint reads from Truto's synced data store instead of making a live API call. This is useful for:
+By default Truto reads the app live and keeps no copy. When `truto_super_query` is set, the list endpoint reads from data that a [sync job](./sync-jobs.md) already copied, instead of making a live API call. Use it for:
 - Faster reads on large datasets
 - Querying data that was synced via sync jobs
-- Reducing API calls to rate-limited providers
+- Reducing calls to rate-limited providers (a SuperQuery read sends no request to the app, so it is not an app call)
 
 SuperQuery supports structured filtering with operators (`eq`, `in`, `gt`, `lt`, etc.), `sort_by`, `limit`, and `next_cursor`.
 
@@ -286,5 +314,7 @@ If the same `Idempotency-Key` is sent again, the cached response is returned wit
 
 ## Gotchas
 
+- Do not guess routes. Hard-coded model and resource names are the most common cause of `404`. Run capabilities first.
+- On `402` `unified_add_on_required`, the Proxy API still works for the same account. Use `GET /integrated-account/{id}/capabilities?type=proxy`.
 - The `id` path parameter in update/delete is optional — some integrations pass the ID in the request body instead.
 - Binary/blob responses (e.g., file downloads) are returned with the appropriate `Content-Type` header, not as JSON.

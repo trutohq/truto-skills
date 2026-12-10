@@ -4,17 +4,18 @@ The on-disk artifact `truto unified-mappings build` writes and `apply` consumes
 (for example `acme.crm.mappings.json`). It is plain JSON — safe to read,
 hand-edit, diff, and commit.
 
-## File → database mapping
+## File → platform mapping rows
 
-Each `cells[]` entry becomes **one row** in either table, depending on
-`write_target` (`base` or `env`; any other value is refused):
+Each `cells[]` entry becomes **one mapping row**. `write_target` picks where it
+lands (`base` or `env`; any other value is refused):
 
-| `write_target` | Table | Row identity (unique index) |
-|----------------|-------|------------------------------|
-| `base` | `unified_model_resource_method` | (`unified_model_id`, `resource_name`, `integration_name`, `method_name`) |
-| `env` | `environment_unified_model_resource_method` | (`environment_unified_model_id`, `resource_name`, `integration_name`, `method_name`) |
+| `write_target` | Lands in | Same rows in the CLI | Row identity |
+|----------------|----------|----------------------|--------------|
+| `base` | The base (team-owned) mapping of the unified model | `truto unified-model-mappings` | unified model, resource, integration, method |
+| `env` | A per-environment override of an installed unified model | `truto env-unified-model-mappings` | environment unified model, resource, integration, method |
 
-The row's `config` column stores `cell.config` verbatim.
+A row's `config` stores `cell.config` verbatim. Unified APIs need the Pro add-on (or
+the 30-day trial); see [plans-and-billing.md](../../truto/references/plans-and-billing.md).
 
 ## Top-level shape
 

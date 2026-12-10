@@ -10,6 +10,15 @@
 2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
 3. **What to pull.** Which resources/records, and whether it's a full or **incremental** (`state_key`) sync, one destination or fan-out.
 
+## Plan limits that apply
+
+Sync jobs are on every plan. Check these before you build, and tell the person if one applies ([Plans and Billing](../../truto/references/plans-and-billing.md)):
+
+- **Calls.** A test run sends real requests to the app. Each 2xx answer is 1 API call, so a test run on a large account spends calls. On Free (25,000 calls a month), test with a small `args` scope first.
+- **Destinations.** A `webhook` destination works on every plan. A `datastore` destination (sync to your own datastore) needs a datastore, and creating the datastore (`POST /datastore`) needs the Pro add-on (`402 add_on_required`, feature `datastores`). A sync job can only reference a datastore that exists.
+- **Caps.** `429 plan_daily_limit` (`max_sync_runs_per_day`; also `max_webhook_deliveries_per_day`, where deliveries are never dropped and new runs are refused) and `429 plan_concurrent_sync_runs` stop new runs at a plan's daily or concurrent cap. `400 plan_count_limit` stops a create over a `max_*` count (for example `max_sync_jobs`).
+- **Scheduled runs** that hit a plan limit are skipped and not retried. The next schedule fires as normal.
+
 ## Build it
 
 The full V4 config contract — the `resources` DAG, the node types (`request` / `spool` / `transform` / `add_context` / `get_state` / `update_state` / `delete_state` / `event` / `destination`), placeholders, `args_schema`, `run_if` / `depends_on`, incremental state, and the **Authoring Checklist** — lives in [Sync Jobs](../../truto/references/sync-jobs.md). Read it before composing and don't invent node shapes. As an operator you express the same thing through your meta-tools:

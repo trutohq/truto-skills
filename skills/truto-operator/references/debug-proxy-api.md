@@ -24,12 +24,15 @@
 | `401` (with `truto_is_remote_error`) or any entry with `integrated_account_needs_reauth: true` | Provider rejected the connection's credentials | [P6](./diagnose-integrated-account.md) — end-user reconnect |
 | `403` with `missing_scopes` | OAuth scope gap for that resource/method | [P6](./diagnose-integrated-account.md) — reconnect **with the added scopes** |
 | `404` | Wrong resource name/casing, or the account/env isn't visible to your token | Re-check `get_capabilities`; fix the name; confirm the target |
-| `429` | Rate limit — Truto tiers (token 500/10s, account 50/10s) or a provider 429 with its own `Retry-After` | Back off per `Retry-After`; this self-resolves ([Rate limits](./error-and-evidence-model.md#rate-limits)) |
+| `429` with no `truto_error_code` | Rate limit — Truto (token 100/1s and 500/10s, account 50/10s, IP 2,000/10s) or a provider 429 (`truto_is_remote_error: true`) with its own `Retry-After` | Back off per `Retry-After`; this self-resolves ([Rate limits](./error-and-evidence-model.md#rate-limits)) |
+| `429` or `402` with a `truto_error_code` (`free_plan_call_limit`, `truto_app_call_limit`, `spend_limit_reached`, `billing_restricted`, `plan_api_rate_limit`, …) | A plan limit, not a proxy fault. The Proxy API itself is on every plan | Tell the person the fix ([Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors)). A `402` is never retried; `plan_api_rate_limit` clears after `Retry-After`; the other `429`s need the fix or `resets_at` |
 | `5xx` **without** `truto_is_remote_error` | Truto-side — Truto couldn't process/reach the provider | Retry with backoff |
 | `5xx` **with** `truto_is_remote_error` | The provider is failing | Treat as a flaky upstream — backoff, capped; not a Truto bug |
 | `400` / `409` / `422` | The provider rejected the request shape/values (`raw_response` has the detail) | Fix the request; don't retry unchanged |
 
 If the cause is a config gap (the integration genuinely lacks the resource/method the user needs), that's an **authoring** change, not a debug fix — hand the *scoped* change to [P1](./safe-admin-changes.md); adding a new proxy resource is covered by the [truto-integrations-build](../../truto-integrations-build/SKILL.md) skill.
+
+**What a proxy call costs.** Each proxy request that the app answers with a 2xx is 1 API call. Do not loop a failing call: fix the cause first.
 
 **Custom API.** A `/custom/{path}` call runs through the same pipeline as proxy — same per-account rate limiter, same error envelope — and shows up in `unified_proxy_api` logs as `request_type: proxy`. Debug it exactly like a proxy error here; there is no separate custom log type.
 
