@@ -17,7 +17,9 @@
 
 ## Error path
 
-Read `truto_error_insight` ([full key reference](./error-and-evidence-model.md#truto_error_insight-unified-api)). It's almost always self-diagnosing:
+A `402` with `truto_error_code: unified_add_on_required` is a plan gate, not a mapping bug: unified APIs are part of the Pro add-on (a 30-day trial on Free). Stop here: the fix is Pro in the dashboard's Settings > Billing, or the Proxy API ([Plans and Billing](../../truto/references/plans-and-billing.md)). Other plan-limit `402`/`429` codes are listed there too.
+
+Otherwise read `truto_error_insight` ([full key reference](./error-and-evidence-model.md#truto_error_insight-unified-api)). It's almost always self-diagnosing:
 
 | Insight | Cause | Branch |
 | --- | --- | --- |

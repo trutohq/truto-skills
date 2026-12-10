@@ -85,7 +85,7 @@ Under `unified.resources`, each entry has `api_name` and `name`. If one fits the
 truto unified <api_name> <resource> -a <account-id> -q limit=3 -o json
 ```
 
-If `unified` is empty, pick a `proxy.resources` name and call it:
+If `unified` is empty, or the call fails with `402 unified_add_on_required` (unified APIs are part of the Pro add-on, with a 30-day trial on Free), pick a `proxy.resources` name and call it:
 
 ```bash
 truto proxy <resource> -a <account-id> -o json

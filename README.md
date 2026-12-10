@@ -1,6 +1,6 @@
 # Truto Agent Skills
 
-Official agent skills for [Truto](https://truto.one) — the unified API platform for integrating with third-party tools. Works with [Cursor](https://cursor.com), [Claude Code](https://docs.claude.com/en/docs/claude-code), and any other agent that supports the [Agent Skills](https://www.anthropic.com/news/skills) (`SKILL.md`) convention.
+Official agent skills for [Truto](https://truto.one) — integration infrastructure that connects SaaS products and AI agents to any app. Works with [Cursor](https://cursor.com), [Claude Code](https://docs.claude.com/en/docs/claude-code), and any other agent that supports the [Agent Skills](https://www.anthropic.com/news/skills) (`SKILL.md`) convention.
 
 ## Installation
 
@@ -39,7 +39,7 @@ Works for Cursor, Claude Code, and any other agent supported by the [`skills`](h
 
 | Skill | Description |
 |-------|-------------|
-| [truto](./skills/truto/SKILL.md) | Build integrations with third-party tools using Truto's unified API platform |
+| [truto](./skills/truto/SKILL.md) | Build integrations with third-party tools on Truto: Proxy and unified APIs, MCP servers, webhooks, plans and billing |
 | [truto-link-sdk](./skills/truto-link-sdk/SKILL.md) | Embed the Truto connection flow in your frontend using `@truto/truto-link-sdk` |
 | [truto-cli](./skills/truto-cli/SKILL.md) | Install, authenticate, and use the Truto CLI for managing integrations and accessing data |
 | [truto-operator](./skills/truto-operator/SKILL.md) | Operate and debug a live Truto workspace from the in-dashboard Platform Assistant — adaptive playbooks for triaging issues and debugging proxy, unified/mapping, sync-job, webhook, and account failures, then making safe, approval-gated admin changes |
@@ -59,7 +59,9 @@ For Claude Code, the same content is delivered via the model-invoked `truto-api-
 
 ## What is Truto?
 
-Truto is a unified API platform that lets you integrate with 200+ third-party tools (CRMs, ticketing systems, HRIS, ATS, and more) through a single API. Instead of building and maintaining individual integrations, you connect once to Truto and access all supported tools through a consistent interface.
+Truto is integration infrastructure that connects SaaS products and AI agents to any app, with 1,500+ integrations (CRMs, ticketing systems, HRIS, ATS, and more). Your customers connect their accounts once, and Truto runs each account's auth, token refresh, pagination, rate limits, webhooks and API changes.
+
+Sign-up is self-serve at https://app.truto.one/signup: free, with no card and no sales call. The Free plan includes 25,000 API calls a month and up to 25 connections. For production, add a card for Pay as you go: 25,000 calls free every month, then $5 per 100,000, with connections free. Adding a card also verifies your team. Prices: https://truto.one/pricing
 
 **Key capabilities:**
 

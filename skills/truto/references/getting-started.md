@@ -112,6 +112,8 @@ truto unified crm contacts -a "$ACCOUNT_ID" -o json
 
 You should see a paginated list of contacts in Truto's unified shape (`id`, `first_name`, `last_name`, `email`, etc.) — regardless of which CRM the account is connected to. That's the point of the unified API: one shape across providers.
 
+Unified APIs are part of the Pro add-on, with a 30-day trial on Free. After the trial, without Pro, this call gets `402 unified_add_on_required`: call the app's own API through the Proxy API instead (`truto proxy contacts -a "$ACCOUNT_ID" -o json`; resource names come from `truto capabilities "$ACCOUNT_ID" -o json`), or turn on Pro in the dashboard. See [Plans and Billing](./plans-and-billing.md).
+
 Other things to try:
 
 ```bash

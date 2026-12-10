@@ -1,6 +1,6 @@
 # Authoring an Integration
 
-An **integration** is a versioned definition of how Truto talks to one third-party service: how a customer authenticates, which HTTP endpoints expose which resources, how pagination works, how inbound webhooks are verified and reshaped, and what runs after a successful connection. Truto ships ~200 integrations, but you can author your own — they live alongside the built-ins and become available through the same Link UI, unified API, proxy API, and sync-job pipeline.
+An **integration** is a versioned definition of how Truto talks to one third-party service: how a customer authenticates, which HTTP endpoints expose which resources, how pagination works, how inbound webhooks are verified and reshaped, and what runs after a successful connection. Truto ships 1,500+ integrations, but you can author your own — they live alongside the built-ins and become available through the same Link UI, unified API, proxy API, and sync-job pipeline.
 
 This reference documents the full `integration.config` schema, the five supported credential formats, the recommended scaffold + validate + push workflow, and a worked end-to-end example. For per-environment HTTP-layer **overrides** of an existing integration (override the auth header for one environment, swap pagination, customize rate-limit detection), see [Customizing Integrations](./customizing-integrations.md) instead — that's the layer above this one.
 

@@ -12,7 +12,7 @@ To write integration code that calls the Truto API from the user's application, 
 
 ## What is the Truto CLI?
 
-The Truto CLI is a terminal tool for administering the [Truto](https://truto.one) unified API platform. It covers:
+The Truto CLI is a terminal tool for administering [Truto](https://truto.one), integration infrastructure that connects SaaS products and AI agents to any app. It covers:
 
 - **Setup and admin** — create and configure integrations, connect accounts, set up sync jobs, webhooks, and workflows
 - **Exploration and debugging** — discover available resources, inspect data, test API calls with verbose output
@@ -61,6 +61,8 @@ truto upgrade --force      # re-download even if current
 
 ## Authentication
 
+No Truto account? Sign-up is free (work email, no card): the person runs `truto signup` (CLI 1.0.49+), or an agent follows https://truto.one/auth.md. Plans, billing and team verification: [Plans and Billing](../truto/references/plans-and-billing.md).
+
 The CLI uses API tokens. Authenticate with:
 
 ```bash
@@ -83,6 +85,8 @@ Verify credentials:
 truto whoami
 truto whoami -o json        # machine-readable
 ```
+
+CLI 1.0.50 and later also print `team_verified`, when the API sends it. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token.
 
 Credentials are stored in `~/.truto/config.json` on macOS/Linux (`%USERPROFILE%\.truto\config.json` on Windows). Manage multiple profiles:
 

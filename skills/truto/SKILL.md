@@ -1,10 +1,12 @@
 ---
 name: truto
 description: Explain and use Truto's core concepts and APIs — unified/proxy/custom APIs, integrated accounts, environments, webhooks, connection flows — and write application code against them. Covers what each concept is, how to call it, and data-access patterns for the user's codebase.
-whenToUse: Explain or use Truto's core concepts and APIs — unified/proxy/custom APIs, webhooks, OAuth connection flows, integrated accounts, environments, and tenants — what they are, how to call them (e.g. /unified/{model}/{resource}?integrated_account_id=…), and how to set them up.
+whenToUse: Explain or use Truto's core concepts and APIs — unified/proxy/custom APIs, webhooks, OAuth connection flows, integrated accounts, environments, and tenants — what they are, how to call them (e.g. /unified/{model}/{resource}?integrated_account_id=…), and how to set them up. Also plans, pricing, team verification and plan-limit errors.
 ---
 
-# Truto — Unified API Platform
+# Truto — Integration Infrastructure for SaaS Products and AI Agents
+
+Truto connects SaaS products and AI agents to any app, with 1,500+ integrations. Customers connect their accounts once; Truto runs each account's auth, token refresh, pagination, rate limits, webhooks and API changes. The Proxy API, MCP servers, sync jobs and webhooks are on every plan, Free included; unified APIs are part of the Pro add-on (a 30-day trial on Free). For plans, pricing, team verification and plan-limit `402`/`429` errors, read [Plans and Billing](./references/plans-and-billing.md).
 
 This is the reference for Truto's core concepts and APIs. Read it both to **explain** what something is (unified vs proxy vs custom API, integrated accounts, environments, webhooks, connection flows) and to **build** with it — API calls, webhook handlers, connection UIs, and data-access layers that run as part of the user's product.
 
@@ -23,6 +25,7 @@ There is nothing to *install* to use the unified, proxy, or custom API — you *
 - Adding webhook handlers to receive real-time events from Truto
 - Implementing pagination, error handling, or retry logic for Truto API calls
 - Choosing between unified, proxy, and custom APIs for a use case
+- Plans, pricing, going to production, verifying a team, or a plan-limit `402`/`429` error
 
 ## Install the Truto CLI (recommended)
 
@@ -316,7 +319,7 @@ const response = await fetch(
 
 | Use Case                                         | API               | Why                                                             |
 | ------------------------------------------------ | ----------------- | --------------------------------------------------------------- |
-| Standardized CRUD across integrations            | **Unified**       | Same request/response schema regardless of the underlying tool  |
+| Standardized CRUD across integrations            | **Unified**       | Same request/response schema regardless of the underlying tool. Part of the Pro add-on (a 30-day trial on Free); without it the call gets `402 unified_add_on_required` |
 | Access native API features not in unified schema | **Proxy**         | Full access to the tool's native endpoints                      |
 | Custom business logic or transformations         | **Custom**        | Define your own endpoints with custom routing                   |
 | Bulk data operations with dependencies           | **Batch Request** | Execute multiple API calls with dependency graph in one request |
@@ -332,6 +335,7 @@ All API requests use Bearer token authentication. The API token must only be use
 
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [Plans and Billing](./references/plans-and-billing.md)                   | Sign-up, Free vs Pay as you go vs Pro, what counts as a call, Truto's own OAuth apps, verifying a team (a card in Settings > Billing), plan-limit `402`/`429` errors |
 | [Getting Started](./references/getting-started.md)                       | Day-1 tutorial: CLI install → login → connect a test account → write the link-token route → first unified API call → port the same call into code |
 
 ### Customization (the most-used "extend the platform" surfaces)
