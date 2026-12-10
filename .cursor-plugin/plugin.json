@@ -1,7 +1,7 @@
 {
   "name": "truto",
   "version": "0.1.0",
-  "description": "Official plugin for Truto -- the unified API platform. Helps developers integrate with third-party tools using Truto's APIs.",
+  "description": "Official plugin for Truto: integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). Skills for the Proxy and unified APIs, MCP servers, CLI, JSONata, Link SDK and API conventions.",
   "author": { "name": "Truto", "url": "https://truto.one" },
   "license": "Apache-2.0",
   "keywords": ["truto", "unified-api", "integrations", "api"],

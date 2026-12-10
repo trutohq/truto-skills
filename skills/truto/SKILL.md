@@ -1,71 +1,129 @@
 ---
 name: truto
-description: Explain and use Truto's core concepts and APIs — unified/proxy/custom APIs, integrated accounts, environments, webhooks, connection flows — and write application code against them. Covers what each concept is, how to call it, and data-access patterns for the user's codebase.
-whenToUse: Explain or use Truto's core concepts and APIs — unified/proxy/custom APIs, webhooks, OAuth connection flows, integrated accounts, environments, and tenants — what they are, how to call them (e.g. /unified/{model}/{resource}?integrated_account_id=…), and how to set them up.
+description: Truto integration infrastructure for SaaS products and AI agents (1,500+ integrations). Use for unified, proxy and custom API calls, integrated accounts (connections), tenants, environments, Truto Link connection flows, webhooks, MCP servers, sync jobs, plans, pricing, API call limits, team verification and plan-limit 402/429 errors, and for writing application code against api.truto.one.
+whenToUse: Truto, api.truto.one, unified API, proxy API, custom API, integrated account, connection, tenant, environment, link token, Truto Link, connection flow, webhook, MCP server, sync job, capabilities, plans, pricing, free plan, Pay as you go, Pro add-on, billing, team verified, rate limit, plan limit, 402 add_on_required, 402 unified_add_on_required, 429 free_plan_call_limit. Use to explain how a Truto concept works, to write backend code that calls Truto, and to answer which plan a feature needs.
 ---
 
-# Truto — Unified API Platform
+# Truto: Integration Infrastructure for SaaS Products and AI Agents
 
-This is the reference for Truto's core concepts and APIs. Read it both to **explain** what something is (unified vs proxy vs custom API, integrated accounts, environments, webhooks, connection flows) and to **build** with it — API calls, webhook handlers, connection UIs, and data-access layers that run as part of the user's product.
+Truto is integration infrastructure that connects SaaS products and AI agents to any app. It has 1,500+ integrations (also called connectors) and 29 pre-built unified APIs.
 
-Answer concept and how-to questions from this skill and its [references](#references) rather than from memory. The [Core Concepts](#core-concepts) table below is the index: every concept links to the reference that defines it.
+Building one integration is easy now. Running it for every customer is the hard part: each customer's auth and token refresh, rate limits, pagination, webhooks, and the app changing its API. Truto runs that part.
 
-There is nothing to *install* to use the unified, proxy, or custom API — you **call** them over HTTPS against a connected integrated account (e.g. `GET /unified/{model}/{resource}?integrated_account_id=…`). Setup means connecting an account, not installing an API. For admin setup, one-time debugging, and data exploration in the terminal, see the **Truto CLI** skill; for debugging a live workspace, see the **truto-operator** skill.
+- **SaaS products**: customers connect their accounts in Truto's Connect UI (Truto Link). Your backend calls each app through the **Proxy API** (the app's own API, any app) or a **unified API** (one schema per category).
+- **AI agents**: each connected account gets its own MCP server, scoped by method and tag, with an expiry. It works in Claude, ChatGPT and Cursor. See [MCP Tokens](./references/mcp-tokens.md).
+- **Pass-through by default**: Truto reads each app live and keeps no copy of customer records. Sync jobs can copy data to your own datastore.
+- **Missing integration**: build it from the app's API docs with `truto integrations build` (free on every plan), or ask Truto to build it (48 hours).
 
-**Important:** The Truto API token (`TRUTO_API_TOKEN`) must only be used on the backend. Never expose it to the browser or include it in client-side code.
+Use this skill to **explain** a Truto concept and to **build** with it: API calls, webhook handlers, connection UIs, and data-access code that runs in the person's product. Answer from this skill and its [references](#references), not from memory.
+
+There is nothing to install to use the unified, proxy or custom API. You call them over HTTPS against a connected integrated account (`GET /unified/{model}/{resource}?integrated_account_id=...`). Setup means connecting an account. For terminal admin and debugging, use the [Truto CLI skill](../truto-cli/SKILL.md). For a first run from nothing, use the `truto-quickstart` skill. For a live workspace that misbehaves, use the `truto-operator` skill.
+
+**Important:** the Truto API token (`TRUTO_API_TOKEN`) is for the backend only. Never put it in browser or client-side code.
+
+## Which plan does this need
+
+[Plans and Billing](./references/plans-and-billing.md) holds all plan facts. https://truto.one/pricing is the source of truth for prices, and [Plan limits](https://truto.one/docs/api-reference/overview/plan-limits) lists every limit value; `truto limits` (or `GET /team/{id}/limits`) shows this team's limits and what it used. For Gmail, Calendar, Drive and other Google apps (weights per call, Truto's app vs your own), read the [Google on Truto guide](https://truto.one/docs/guides/integrations/google). The short version:
+
+| You want | Plan |
+|---|---|
+| Proxy API, MCP servers, sync jobs, webhooks, custom integrations (CLI), your own OAuth apps, branded Connect UI | Every plan, Free included (Free: 25,000 API calls a month, up to 25 connections) |
+| More than 25,000 calls a month or more than 25 connections | Pay as you go: add a card in the dashboard, Settings > Billing |
+| Unified APIs, custom unified models, datastores, white-label Connect UI, own OAuth redirect domain, SSO/SCIM, log streaming, own key store | Pro add-on (+$499 a month on a paid plan). Free has a 30-day trial |
+
+**Default to the Proxy API** when the person has no Pro. Suggest unified when they want one schema across apps in a category and have or will add Pro.
+
+An agent cannot read or change billing: `/billing/*` answers `403` to an API token. Send the person to https://app.truto.one/settings/billing.
+
+### What counts as an API call
+
+Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free, but do not loop a failing call: fix the cause first. A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts. Token refreshes, connecting an account and inbound webhooks never count. Full rules: [Plans and Billing](./references/plans-and-billing.md#what-counts-as-a-call). Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
+
+### Errors to handle in every integration
+
+Truto's own errors carry `truto_error_code`. Branch on it, not on the message.
+
+| Status, `truto_error_code` | Do this |
+|---|---|
+| 429, no `truto_error_code`, no `truto_is_remote_error` | Truto's rate limit. Wait `Retry-After` seconds, then retry. Limits: 50 requests per 10 s per integrated account, 100 per 1 s and 500 per 10 s per API token |
+| 429 with `truto_is_remote_error: true` | The app's own limit. Back off by `Retry-After` (if there is none, back off exponentially) and slow that account down |
+| 429 `free_plan_call_limit` | The 25,000 free calls are used. Tell the person to add a card, or wait for `resets_at` |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). Wait `Retry-After` (10), then retry |
+| 402 `unified_add_on_required` | Unified API without Pro, after the trial. Use the Proxy API, or ask the person to turn on Pro |
+| 402 `add_on_required` | Another Pro feature without Pro. Ask the person to turn on Pro |
+| 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free, 14 days unpaid, or the cap on Truto's own Google or QuickBooks app. Shown when the end user finishes connecting. Needs a card or payment in the dashboard; for `truto_app_connection_limit`, the developer can also connect with their own OAuth app |
+| 401 with `truto_is_remote_error: true` | The app rejected the account's credentials (`needs_reauth`). Reconnect it (see [Connection Flow](./references/connection-flow.md#reconnecting-an-existing-account)) |
+| 401 without `truto_is_remote_error` | The caller's Truto API token is wrong. Check `TRUTO_API_TOKEN` and its environment |
+| 403 with `truto_error_insight.forbidden_error.value.missing_scopes` | Reconnect the account with the added scopes |
+
+The full list is in [Plans and Billing](./references/plans-and-billing.md#limit-errors). Never retry a `402`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at` or need a fix. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `429` with no `truto_error_code` and no `truto_is_remote_error` is a Truto rate limit (wait `Retry-After`); one with `truto_is_remote_error: true` is the app's.
 
 ## When to Use
 
-- Explaining what a Truto concept is or how it works (unified/proxy/custom API, integrated account, environment, tenant, sync job, webhook, workflow)
-- Answering "how do I call/set up X" for any of the above
-- Writing API calls to read or write data through Truto (unified, proxy, or custom APIs)
-- Building a connection flow for end-users using Truto Link
-- Adding webhook handlers to receive real-time events from Truto
-- Implementing pagination, error handling, or retry logic for Truto API calls
-- Choosing between unified, proxy, and custom APIs for a use case
+- Explaining what a Truto concept is (unified/proxy/custom API, integrated account, tenant, environment, sync job, webhook, workflow, MCP token)
+- Writing API calls to read or write data through Truto (unified, proxy or custom)
+- Building a connection flow for end users with Truto Link
+- Adding webhook handlers for Truto events
+- Pagination, error handling and retry logic for Truto calls
+- Choosing between unified, proxy and custom APIs
+- Plans, pricing, going to production, verifying a team, or a plan-limit `402`/`429`
 
-## Install the Truto CLI (recommended)
+## Get access and install the CLI
 
-The **Truto CLI** is the fastest way to discover what an integration supports, connect a test account, and try a unified API call without touching your application. Suggest it when the user wants to explore or test from a terminal. Every workflow in this skill (calling the unified API, customizing mappings, overriding integrations per environment, debugging webhooks) has a CLI shortcut you can run in a single line, then port into code once it works.
+Check what is already set up, in this order: `truto whoami -o json`, `TRUTO_API_TOKEN`, or a Platform MCP at `https://api.truto.one/platform/mcp`. If none works:
+
+1. The person has no account. Sign-up is free and self-serve at https://app.truto.one/signup (work email, no card, no sales call; US or EU data region). A person must finish the form: an agent cannot solve the captcha. Or the person runs `truto signup` (CLI 1.0.49 and later).
+2. The person has an account. Run `truto login -p <profile>`; the person approves in the browser.
+3. For other routes (agent registration by email, Platform MCP with OAuth, a dashboard-made API token), follow https://truto.one/auth.md.
+
+Install the CLI to explore and test from a terminal before porting a call into code:
 
 ```bash
 # Linux / macOS
 curl -fsSL https://cli.truto.one/install.sh | bash
-truto login --token "$TRUTO_API_TOKEN"
+truto login            # opens the browser; or: truto login --token "$TRUTO_API_TOKEN"
 truto whoami -o json
 ```
 
 ```powershell
 # Windows (PowerShell)
 irm https://cli.truto.one/install.ps1 | iex
-truto login --token $env:TRUTO_API_TOKEN
+truto login
 truto whoami -o json
 ```
 
-For the full command surface, output formats, and admin workflows, see the [**Truto CLI** skill](../truto-cli/SKILL.md). For a guided Day-1 walkthrough that combines the CLI with the code in this skill, see [Getting Started](./references/getting-started.md).
+Get an API token with `truto login`, `truto signup` or agent registration ([auth.md](https://truto.one/auth.md)), or make one in the dashboard. `truto api-tokens` can only list and get tokens. For the full command surface and admin workflows, see the [Truto CLI skill](../truto-cli/SKILL.md). For a guided Day-1 walkthrough, see [Getting Started](./references/getting-started.md).
 
 ## Core Concepts
 
-
 | Concept                     | Description                                                                          | Reference                                                              |
 | --------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| **Environment**             | Isolated workspace scoping all resources. API tokens are tied to one environment.    | [Core Resources](./references/core-resources.md)                       |
-| **Integration**             | A third-party tool definition (e.g., Salesforce, Jira, Slack).                       | [Core Resources](./references/core-resources.md)                       |
-| **Environment Integration** | An integration installed into a specific environment with optional config overrides. | [Core Resources](./references/core-resources.md)                       |
-| **Integrated Account**      | A connected instance of an integration for a specific tenant (end-user).             | [Core Resources](./references/core-resources.md)                       |
-| **Tenant**                  | An environment-scoped external identity (your customer / end-user) that owns integrated accounts. Managed via `/tenant` — created explicitly or auto-materialized on first connection. | [Core Resources](./references/core-resources.md#tenants)               |
-| **Unified API**             | Standardized CRUD endpoints across integrations using a common schema.               | [Unified API](./references/unified-api.md)                             |
-| **Proxy API**               | Pass-through to the native API of the underlying tool.                               | [Proxy & Custom API](./references/proxy-and-custom-api.md)             |
-| **Custom API**              | User-defined API endpoints with custom routing logic.                                | [Proxy & Custom API](./references/proxy-and-custom-api.md)             |
-| **Sync Job**                | Scheduled or on-demand data synchronization from integrated accounts.                | [Sync Jobs](./references/sync-jobs.md)                                 |
-| **Webhook**                 | HTTP callbacks for real-time event notifications.                                    | [Webhooks & Notifications](./references/webhooks-and-notifications.md) |
-| **Datastore**               | External storage destinations (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output. | [Datastores](./references/datastores.md)                               |
+| **Environment**             | Isolated workspace that scopes all resources. An API token is tied to one environment. | [Core Resources](./references/core-resources.md)                       |
+| **Integration**             | A third-party app definition (Salesforce, Jira, Slack). 1,500+ in the catalog.       | [Core Resources](./references/core-resources.md)                       |
+| **Environment Integration** | An integration installed in one environment, with optional config overrides.         | [Core Resources](./references/core-resources.md)                       |
+| **Integrated Account**      | A connected instance of an integration for one tenant (your customer). Also called a connection; connections are free and count toward Free's limit of 25. | [Core Resources](./references/core-resources.md)                       |
+| **Tenant**                  | An environment-scoped external identity (your customer) that owns integrated accounts. Managed via `/tenant`; created explicitly or auto-created on first connection. | [Core Resources](./references/core-resources.md#tenants)               |
+| **Unified API**             | One schema for CRUD across the apps in a category (29 pre-built). Needs Pro (30-day trial on Free). | [Unified API](./references/unified-api.md)                             |
+| **Proxy API**               | Pass-through to the app's own API. On every plan.                                    | [Proxy & Custom API](./references/proxy-and-custom-api.md)             |
+| **Custom API**              | Your own endpoints with custom routing logic.                                        | [Proxy & Custom API](./references/proxy-and-custom-api.md)             |
+| **MCP server**              | One per connected account, scoped by method and tag, with an expiry, for AI agents.  | [MCP Tokens](./references/mcp-tokens.md)                               |
+| **Sync Job**                | Scheduled or on-demand data sync from integrated accounts. Every successful request counts as a call. | [Sync Jobs](./references/sync-jobs.md)                                 |
+| **Webhook**                 | HTTP callbacks for events.                                                           | [Webhooks & Notifications](./references/webhooks-and-notifications.md) |
+| **Datastore**               | Your own storage (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output. Needs Pro. | [Datastores](./references/datastores.md)                               |
 | **Workflow**                | Event-driven automation triggered by Truto events.                                   | [Workflows](./references/workflows.md)                                 |
 
+## When to Use Unified vs Proxy vs Custom API
+
+| Use Case                                         | API               | Why                                                             |
+| ------------------------------------------------ | ----------------- | --------------------------------------------------------------- |
+| One CRUD schema across apps in a category        | **Unified**       | Same request and response shape for every app. Pro add-on (30-day trial on Free); without it: `402 unified_add_on_required` |
+| Native API features not in the unified schema    | **Proxy**         | Full access to the app's own endpoints. On every plan           |
+| Custom business logic or transformations         | **Custom**        | Your own endpoints with custom routing                          |
+| Bulk operations with dependencies                | **Batch Request** | Many API calls with a dependency graph in one request. Each successful sub-request is a call |
 
 ## Discover Capabilities Before Calling
 
-**Whenever you're about to write a `fetch()` to `/unified/...`, `/proxy/...`, or `/custom/...`, hit the capabilities endpoint first.** Resource and method names are integration-specific (HubSpot has `contacts`/`companies`/`deals`, Bigcommerce has `products`/`orders`/`customers`, etc.). Hard-coding them from memory is the most common LLM-introduced bug in Truto integration code — capabilities is the single source of truth.
+**Whenever you're about to write a `fetch()` to `/unified/...`, `/proxy/...`, or `/custom/...`, hit the capabilities endpoint first.** Resource and method names are integration-specific (HubSpot has `contacts`/`companies`/`deals`, Bigcommerce has `products`/`orders`/`customers`, etc.). Hard-coding them from memory is the most common LLM-introduced bug in Truto integration code. Capabilities is the single source of truth. If the route is not in `unified`, use `proxy`.
 
 Two equivalent endpoints, both returning the same shape:
 
@@ -138,17 +196,15 @@ Capabilities responses are cheap and stable per integration version. **Cache the
 
 ## Getting Started
 
-> **Trying it first?** Most of what's described below is faster to *try* through the **Truto CLI** (see [Install the Truto CLI](#install-the-truto-cli-recommended) above) before wiring it into code, then port the same call into your application. The full Day-1 walkthrough lives at [Getting Started](./references/getting-started.md); the steps below are the canonical flow you'll port into your application.
+> **Trying it first?** Try each call with the CLI (see [Get access and install the CLI](#get-access-and-install-the-cli)), then port it to code. The full walkthrough is [Getting Started](./references/getting-started.md).
 
-### 1. Get an API Token
+### 1. Get an API token
 
-Create an API token in the [Truto Dashboard](https://app.truto.one). API tokens can only be created through the dashboard — not via the API or CLI.
+Make it in the [Truto Dashboard](https://app.truto.one) (Settings > API tokens), or get one with `truto login`, `truto signup` or agent registration ([auth.md](https://truto.one/auth.md)). Store it as `TRUTO_API_TOKEN` on the backend only.
 
-Store it as a server-side environment variable (`TRUTO_API_TOKEN`). This token must **only be used on the backend** — never send it to the browser.
+### 2. Create a backend route for link tokens
 
-### 2. Create a Backend Route for Link Tokens
-
-Your backend needs an endpoint that generates link tokens for the Truto Link connection flow. This route should handle **both** new connections and reconnections from the start — this prevents users from creating duplicate accounts when an existing connection fails.
+The route must handle **both** new connections and reconnections from the start. This stops users from creating duplicate accounts when a connection fails.
 
 ```typescript
 app.post("/api/truto/link-token", async (req, res) => {
@@ -168,24 +224,22 @@ app.post("/api/truto/link-token", async (req, res) => {
     body: JSON.stringify(body),
   });
 
+  if (!response.ok) return res.status(response.status).json(await response.json());
+
   const { link_token } = await response.json();
   res.json({ linkToken: link_token });
 });
 ```
 
-The shape is the same in every framework — a server-side `fetch` to `POST /link-token` carrying the API token. [Getting Started](./references/getting-started.md#step-5--write-the-link-token-route-in-your-app) has the same route written for **Next.js Route Handlers** and **Hono / Cloudflare Workers**; pick the variant that matches your stack and adapt the snippet.
+[Getting Started](./references/getting-started.md#step-5--write-the-link-token-route-in-your-app) has this route for Next.js and Hono / Cloudflare Workers. Handle these refusals and show them to whoever runs the environment, not to the end user: `400 app_credentials_not_configured` (reconnect branch only; an admin must add app credentials). Connection limits (`402 free_plan_connection_limit`, `402 billing_restricted`, `400 truto_app_connection_limit`) are checked when the end user finishes connecting, not when the link token is minted. They show in the Connect UI and on `POST /integrated-account`. Surface them to whoever runs the environment.
 
-When reconnecting, pass `integrated_account_id` instead of `tenant_id`. This updates the existing account's credentials in place — the same `integrated_account_id` is preserved, so all sync jobs, webhooks, and references remain intact. Setting `persist_previous_context: true` keeps any custom context from the previous connection.
+When reconnecting, pass `integrated_account_id` instead of `tenant_id`. The same `integrated_account_id` stays, so sync jobs, webhooks and references keep working. `persist_previous_context: true` keeps the previous custom context. Link tokens are single-use and expire after 7 days.
 
-### 3. Embed Truto Link in Your Frontend
-
-Install the [Truto Link SDK](https://www.npmjs.com/package/@truto/truto-link-sdk) to embed the connection flow in your UI:
+### 3. Embed Truto Link in your frontend
 
 ```bash
 npm install @truto/truto-link-sdk
 ```
-
-Then use it in your frontend. The same `authenticate()` call works for both new connections and reconnections — the difference is in the link token your backend generates:
 
 ```typescript
 import authenticate from "@truto/truto-link-sdk";
@@ -216,35 +270,31 @@ async function openTrutoLink(linkToken: string) {
 }
 
 // New connection
-const linkToken = await getLinkToken({ tenantId: "tenant-123" });
-await openTrutoLink(linkToken);
+await openTrutoLink(await getLinkToken({ tenantId: "tenant-123" }));
 
-// Reconnect an existing account (e.g., expired OAuth token)
-const reconnectToken = await getLinkToken({ integratedAccountId: "existing-account-id" });
-await openTrutoLink(reconnectToken);
+// Reconnect an existing account (for example, an expired OAuth token)
+await openTrutoLink(await getLinkToken({ integratedAccountId: "existing-account-id" }));
 ```
 
-See the **Truto Link SDK** skill for the full SDK reference, including popup mode, same-window redirects, RapidForm, file pickers, and error handling.
+The end user sees "Truto has not verified <team>" on the connect screen until a team admin adds a card in Settings > Billing. White-label branding needs Pro and a verified team. See [Plans and Billing](./references/plans-and-billing.md#verify-your-team). For popup mode, same-window redirects, RapidForm, file pickers and errors, see the **Truto Link SDK** skill.
 
-### 4. Listen for the Account to Become Active
+### 4. Wait for the account to become active
 
-After a user connects, the account goes through post-install and validation steps before it's ready. Set up a [webhook](./references/webhooks-and-notifications.md) to listen for the `integrated_account:active` event — this tells you the account is connected and ready for API calls. See [Connection Flow](./references/connection-flow.md) for the full lifecycle and all events.
+After connect, Truto runs post-install and validation steps. Listen for the `integrated_account:active` webhook event before you call the account. Lifecycle and all events: [Connection Flow](./references/connection-flow.md).
 
 ```typescript
-// Backend webhook handler
 app.post("/webhooks/truto", async (req, res) => {
   const event = req.body;
 
   switch (event.event) {
     case "integrated_account:active":
-      // Account is ready — store the integrated_account_id,
-      // start syncing data, enable features for this tenant
+      // Ready: store the integrated_account_id, start syncing, enable features
       await onAccountReady(event.payload);
       break;
 
     case "integrated_account:post_install_error":
     case "integrated_account:validation_error":
-      // Connection failed — notify the user or retry
+      // Connection failed: notify the user or retry
       await onAccountError(event.payload);
       break;
   }
@@ -253,30 +303,26 @@ app.post("/webhooks/truto", async (req, res) => {
 });
 ```
 
-You can also use **Truto Workflows** to automatically trigger actions (like starting a sync job) when an account becomes active. See [Workflows](./references/workflows.md) for details.
+You can also use [Workflows](./references/workflows.md) to start a sync job when an account becomes active.
 
-> **Tip while developing.** You don't need to wait for the webhook to grab a working `integrated_account_id` — list connected accounts from the CLI with `truto accounts list -o json` and copy one out. Use that ID to test the unified-API steps below before the webhook plumbing is in place.
+> **Tip.** To get a working `integrated_account_id` before the webhook exists, run `truto accounts list -o json` and copy one.
 
-### 5. Read Data via the Unified API
-
-Once an account is active, fetch normalized data:
+### 5. Read data (unified API, needs Pro or the trial)
 
 ```typescript
 const accountId = "<integrated_account_id>";
 
 const response = await fetch(
   `https://api.truto.one/unified/crm/contacts?integrated_account_id=${accountId}`,
-  {
-    headers: {
-      "Authorization": `Bearer ${process.env.TRUTO_API_TOKEN}`,
-    },
-  }
+  { headers: { "Authorization": `Bearer ${process.env.TRUTO_API_TOKEN}` } }
 );
 
 const { result, next_cursor } = await response.json();
 ```
 
-### 6. Write Data
+Pass `next_cursor` back as `?next_cursor=...` for the next page. Each successful page is one call. A `402 unified_add_on_required` means no Pro: use the Proxy API (step 7).
+
+### 6. Write data
 
 ```typescript
 const response = await fetch(
@@ -296,35 +342,20 @@ const response = await fetch(
 );
 ```
 
-### 7. Use the Proxy API for Native Access
+### 7. Use the Proxy API (every plan)
 
-When you need integration-specific fields not in the unified schema:
+Use it for the app's native fields and when the person has no Pro. Take the resource name from capabilities, not from memory.
 
 ```typescript
 const response = await fetch(
   `https://api.truto.one/proxy/contacts?integrated_account_id=${accountId}`,
-  {
-    headers: {
-      "Authorization": `Bearer ${process.env.TRUTO_API_TOKEN}`,
-    },
-  }
+  { headers: { "Authorization": `Bearer ${process.env.TRUTO_API_TOKEN}` } }
 );
 ```
 
-## When to Use Unified vs Proxy vs Custom API
-
-
-| Use Case                                         | API               | Why                                                             |
-| ------------------------------------------------ | ----------------- | --------------------------------------------------------------- |
-| Standardized CRUD across integrations            | **Unified**       | Same request/response schema regardless of the underlying tool  |
-| Access native API features not in unified schema | **Proxy**         | Full access to the tool's native endpoints                      |
-| Custom business logic or transformations         | **Custom**        | Define your own endpoints with custom routing                   |
-| Bulk data operations with dependencies           | **Batch Request** | Execute multiple API calls with dependency graph in one request |
-
-
 ## Authentication
 
-All API requests use Bearer token authentication. The API token must only be used server-side. See [Authentication](./references/authentication.md) for details on API tokens, link tokens, and integrated account tokens.
+All API requests use Bearer token authentication. The API token is server-side only. See [Authentication](./references/authentication.md) for API tokens, link tokens, integrated account tokens and MCP tokens.
 
 ## References
 
@@ -332,6 +363,7 @@ All API requests use Bearer token authentication. The API token must only be use
 
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [Plans and Billing](./references/plans-and-billing.md)                   | Sign-up, Free vs Pay as you go vs Pro, what counts as a call, Truto's own OAuth apps, verifying a team (a card in Settings > Billing), plan-limit `402`/`429` errors |
 | [Getting Started](./references/getting-started.md)                       | Day-1 tutorial: CLI install → login → connect a test account → write the link-token route → first unified API call → port the same call into code |
 
 ### Customization (the most-used "extend the platform" surfaces)

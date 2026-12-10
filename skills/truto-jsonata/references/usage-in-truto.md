@@ -2,7 +2,7 @@
 
 The unique-to-Truto part. The upstream `truto-jsonata` README documents the *functions*; this file documents *where in your Truto config those functions get evaluated* and *what's in scope* when they do.
 
-JSONata expressions appear in eight customer-facing surfaces, all editable via the public Truto API:
+Truto is integration infrastructure that connects SaaS products and AI agents to any app. JSONata expressions appear in eight customer-facing surfaces, all editable via the public Truto API. Plan gates: pre-built unified API overrides need unified APIs (Pro add-on or the 30-day trial); custom unified models need the Pro add-on; the rest work on every plan. See [Plans, billing and team verification](../../truto/references/plans-and-billing.md).
 
 1. **Unified API mapping overrides** (the heaviest user) — change how an integration's data is shaped into a unified model in your environment
 2. **Custom unified models** — define your own unified models and their per-integration mappings
@@ -551,7 +551,7 @@ Returning `null` from `get_pagination_values_expression` ends the loop. Returnin
 }
 ```
 
-- `is_rate_limited` returns truthy when the response should trigger a back-off.
+- `is_rate_limited` returns truthy when the response should trigger a back-off. An app's 429 reaches the caller as 429 with `truto_is_remote_error: true`. Truto's own limits (50 requests per 10 s per connected account) are separate: that 429 has no `truto_is_remote_error` and has `Retry-After`.
 - `retry_after_header_expression` returns the number of seconds to wait.
 - `rate_limit_header_expression` returns an object `{ limit, remaining, reset }`; Truto copies it into the `ratelimit-limit`, `ratelimit-remaining`, and `ratelimit-reset` response headers.
 

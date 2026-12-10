@@ -1,34 +1,64 @@
 ---
 name: truto-unified-mappings
 description: >-
-  Generate the JSONata mapping rows that connect one Truto integration's proxy
-  API to a unified model (crm, ats, hris, …) using the agentic
-  `truto unified-mappings build` loop, then validate and apply the result. Use
-  when the user asks to build, generate, or author unified mappings; mentions
-  `unified-mappings build`, `unified-mappings validate`, `unified-mappings
-  apply`, a `.mappings.json` MappingFile, `response_mapping` /
-  `request_body_mapping` for a unified model; or wants to map an integration's
-  proxy responses into a unified API schema.
-whenToUse: Generating unified API mapping rows (JSONata) for an integration via truto unified-mappings build — validate and apply mapping config.
+  Build, generate or author unified API mappings: the JSONata rows that map one
+  Truto integration's proxy API to a unified model (crm, ats, hris, ...) with
+  `truto unified-mappings build`, then validate and apply. Use when the user
+  mentions `unified-mappings build`, `validate`, `apply`, `--continue`, a
+  `.mappings.json` MappingFile, `response_mapping` / `request_body_mapping`, or
+  wants an app's proxy responses in a unified schema. Unified APIs need the Pro
+  add-on or the 30-day trial.
+whenToUse: Mapping an integration's proxy resources into a unified model (one schema across apps in a category). Not for building the integration itself, or for a one-off response shape (use the Proxy API).
 ---
 
 # Truto Unified Mappings Build
 
-Use this skill when the user wants to **author unified API mappings** for an
-integration — the JSONata that transforms a proxy API's raw responses (and
-request bodies) into a Truto **unified model** schema (`crm`, `ats`, `hris`,
-`ecommerce`, …). The `build` command drives an LLM-powered loop that routes each
-unified resource/method to a proxy endpoint, samples it, generates JSONata,
-validates it, and produces a single JSON artifact (the **MappingFile**) that can
-be validated and applied to the Truto platform.
+Truto is integration infrastructure that connects SaaS products and AI agents to any app. It has 1,500+ integrations and 29 pre-built unified APIs. A unified API gives one schema across all apps in a category (`crm`, `ats`, `hris`, `ecommerce`, ...). A **mapping** is the JSONata that turns one app's proxy responses and request bodies into that schema.
 
-This skill covers the **build -> optional edit -> apply -> eligible read verification** workflow for unified
-mappings. It does NOT cover:
+This skill authors those mappings. `truto unified-mappings build` runs an LLM loop. It routes each unified resource and method to a proxy endpoint, samples it, writes JSONata, validates it, and saves one JSON artifact: the **MappingFile**. You validate it, then apply it to the platform.
 
-- Building the integration definition itself (proxy resources, auth, pagination) -- see the [truto-integrations-build](../truto-integrations-build/SKILL.md) skill. Build the integration first; it must have proxy resources before you can map them.
-- The JSONata language and Truto's custom `$functions` -- see the [truto-jsonata](../truto-jsonata/SKILL.md) skill.
-- Hand-editing per-environment unified mapping overrides via the admin CLI (`unified-model-mappings`, `env-unified-model-mappings`) -- see [customizing-integrations.md](../truto/references/customizing-integrations.md) and the [truto-cli](../truto-cli/SKILL.md) skill.
+## When to use this skill
+
+| Situation | Do this |
+|-----------|---------|
+| The integration is not in the catalog | Build it first with [truto-integrations-build](../truto-integrations-build/SKILL.md). It needs proxy resources before you can map them. |
+| A pre-built unified API already maps the integration | Do not build. Call it (`truto unified <model> <resource>`). To change one field for your environment, see [customizing-integrations.md](../truto/references/customizing-integrations.md). |
+| You need one app's raw data only | Use the Proxy API (every plan). No mapping needed. |
+| You need your own unified model (new schema) | A Pro feature (mapping editor, version history). Build mappings here, after the model exists (`truto unified-models list`). |
+| Fix one field for every account | Hand-edit the base (`unified-model-mappings`) or the environment override (`env-unified-model-mappings`), see [truto-cli](../truto-cli/SKILL.md); test with `truto unified test-mapping`. |
+| Fix one customer's account only | Set that account's `unified_model_override` (`truto accounts update <id>`); see [Unified API Customization](../truto/references/unified-api-customization.md). |
+
+This skill covers the **build -> optional edit -> apply -> eligible read verification** workflow. It does NOT cover:
+
+- Building the integration definition (proxy resources, auth, pagination) -- see [truto-integrations-build](../truto-integrations-build/SKILL.md).
+- The JSONata language and Truto's custom `$functions` -- see [truto-jsonata](../truto-jsonata/SKILL.md).
+- Hand-editing per-environment overrides via the admin CLI -- see [customizing-integrations.md](../truto/references/customizing-integrations.md) and [truto-cli](../truto-cli/SKILL.md).
 - General CLI auth, profiles, and data-plane commands -- see [truto-cli](../truto-cli/SKILL.md).
+
+## Plan, cost and limits
+
+Plan facts live in [plans-and-billing.md](../truto/references/plans-and-billing.md). What matters here:
+
+| Item | Rule |
+|------|------|
+| Plan gate | Unified APIs need the Pro add-on (+$499 a month on any paid plan), or the 30-day trial on Free. Your own unified models are Pro. Without Pro after the trial, a unified call returns `402 unified_add_on_required` (a custom-model feature returns `402 add_on_required`). The Proxy API stays free on every plan: use it instead. |
+| After the trial | Unified installs stop on day 31. Calls and syncs on what is installed keep working 7 more days (to day 38). |
+| Build and apply cost | Free of Truto charges. You pay your own Anthropic, Fireworks and Firecrawl keys. |
+| Live samples (`--account`) | Each sample is a real request to the app. Each 2xx counts as one API call on the person's plan (25,000 a month free on Free). Do not loop a failing call: fix the cause first. Only proven reads are sampled; write cells are never sampled. Per-account limit: 50 requests / 10 s. |
+| Calls at runtime | A unified call that fans out into 3 proxy requests is 3 API calls. Every successful page counts. Mapping a list through extra lookups raises call cost, so avoid needless dependent calls. |
+| Truto's Google or QuickBooks OAuth app | Sampling through it is priced per call (Google weighted, QuickBooks reads) and Free teams get only 2,500 in the first 30 days. Prefer `--source-url` docs when the budget is tight. On the person's own OAuth app every call is a normal call. |
+| API token limits | 100 requests / 1 s and 500 / 10 s per token. On 429 wait `Retry-After`. |
+
+Errors you can meet while sampling or testing with a live account:
+
+| Error | Action |
+|-------|--------|
+| 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Build from `--source-url` docs instead, add a card (dashboard Settings > Billing), or wait for `resets_at`. |
+| 402 `free_plan_connection_limit` | Over 25 active connections on Free. Delete one, or add a card. |
+| 429 `truto_app_call_limit` | Free calls on Truto's Google or QuickBooks app are used. Add a card, or use the person's own OAuth app. |
+| 402 `unified_add_on_required` | No Pro after the trial. Turn on Pro in Settings > Billing, or use the Proxy API. |
+| 429 without `truto_is_remote_error` | Truto's own limit. Wait `Retry-After`. |
+| 429 with `truto_is_remote_error: true` | The app's own limit. Wait `Retry-After`, then re-run. A 401 or failed token refresh stops further samples on that account; the build uses docs examples instead. |
 
 ---
 
@@ -40,15 +70,20 @@ mappings. It does NOT cover:
 
 ```bash
 curl -fsSL https://cli.truto.one/install.sh | bash
-truto login --token <your-api-token>
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
 irm https://cli.truto.one/install.ps1 | iex
-truto login --token $env:TRUTO_API_TOKEN
 ```
+
+Get access in this order, and stop at the first that works:
+
+1. `truto whoami -o json` -- already signed in? Use it. (`TRUTO_API_TOKEN` also works.)
+2. `truto login -p <profile>` -- the person has an account; they approve in the browser. In an agent shell (no terminal), plain `truto login -p <profile>` prints the URL and waits; `--no-browser` needs a terminal.
+3. No account yet: the person runs `truto signup` (free, work email, no card). An agent cannot finish the sign-up captcha.
+4. CI or no browser: `truto login --token <your-api-token>` (Windows: `truto login --token $env:TRUTO_API_TOKEN`).
 
 ### 2. Store the API key and corpus directories in your profile
 

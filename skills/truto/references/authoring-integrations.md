@@ -1,8 +1,27 @@
 # Authoring an Integration
 
-An **integration** is a versioned definition of how Truto talks to one third-party service: how a customer authenticates, which HTTP endpoints expose which resources, how pagination works, how inbound webhooks are verified and reshaped, and what runs after a successful connection. Truto ships ~200 integrations, but you can author your own — they live alongside the built-ins and become available through the same Link UI, unified API, proxy API, and sync-job pipeline.
+An **integration** is a versioned definition of how Truto talks to one third-party app: how a customer authenticates, which HTTP endpoints expose which resources, how pagination works, how inbound webhooks are verified and reshaped, and what runs after a successful connection. Truto ships 1,500+ integrations. If the app you need is not in the catalog, you do not wait: author it yourself, or ask Truto to build it. Your own integrations sit beside the built-ins and work through the same Connect UI (Link), Proxy API, unified APIs and sync jobs. Truto then runs each customer's auth, token refresh, rate limits, pagination and webhooks for it, as it does for any integration.
 
-This reference documents the full `integration.config` schema, the five supported credential formats, the recommended scaffold + validate + push workflow, and a worked end-to-end example. For per-environment HTTP-layer **overrides** of an existing integration (override the auth header for one environment, swap pagination, customize rate-limit detection), see [Customizing Integrations](./customizing-integrations.md) instead — that's the layer above this one.
+## Pick the fastest route
+
+| Situation | Do this | Cost |
+|---|---|---|
+| The app has API docs (OpenAPI, Postman, docs site, GraphQL) and you work with a coding agent | `truto integrations build <docs-url> [slug]`, then `lint`, `apply`. See the [truto-integrations-build skill](../../truto-integrations-build/SKILL.md) | Free on every plan. The build uses your own Anthropic or Fireworks API key |
+| You know the endpoints and want a hand-written config | `truto integrations init`, `validate`, push (this page) | Free on every plan |
+| You change one endpoint or add one method on an existing integration | `truto integrations add-method <slug-or-id> <resource> <method-name>` | Free |
+| You want Truto to build it | Request it at https://truto.one; Truto builds it in 48 hours | Free; Pro gets prioritized builds |
+| The integration exists but you need other auth, pagination or rate-limit behavior | [Customizing Integrations](./customizing-integrations.md), not a new integration | |
+
+## Plan and limits
+
+- Authoring and running your own integrations is on every plan, Free included. You need a Truto account and an API token first ([Plans and Billing](./plans-and-billing.md); setup: https://truto.one/setup.md).
+- A test call to the app through Truto is a normal API call when the app answers `2xx`. Do not loop a failing call: fix the cause first. On Free, the 25,000 monthly calls cover testing too ([what counts](./plans-and-billing.md#what-counts-as-a-call)). A person connecting a test account is one connection (free).
+- Your own OAuth callback (`redirect_uri`) or custom OAuth redirect domain on an integration needs the Pro add-on after the 30-day trial. `POST /integration` and `PATCH /integration/{id}` that add or change one return `402` `add_on_required` (`feature: oauth_callback_domain`). Callbacks saved earlier keep working. Fix: a team admin turns Pro on in Settings > Billing, or you use Truto's shared OAuth app.
+- A new integration made by `integrations apply` is private beta (`sharing: deny`, `is_beta: true`). Only your team uses it.
+- Unified mappings over your integration need the unified APIs, which are Pro after the trial. Without Pro, call the integration through the Proxy API: `402` `unified_add_on_required` means switch to Proxy or turn on Pro. Your own unified models also need Pro (`custom_unified_models`).
+- Rate limits: each connected account takes up to 50 requests per 10 seconds through Truto (`429` with `Retry-After`). A `429` with `truto_is_remote_error: true` came from the app, so set `rate_limit` below. See [limit errors](./plans-and-billing.md#limit-errors).
+
+This reference documents the full `integration.config` schema, the five supported credential formats, the recommended scaffold + validate + push workflow, and a worked end-to-end example. For per-environment HTTP-layer **overrides** of an existing integration (override the auth header for one environment, swap pagination, customize rate-limit detection), see [Customizing Integrations](./customizing-integrations.md) instead. That is the layer above this one.
 
 > **Mental model.** An `integration` is the *definition*. An `environment-integration` is one environment's *install* of that definition (with optional overrides). An `integrated-account` is one customer's *connected instance* under that environment-integration. You author at the integration layer; the install + connection layers are managed via the dashboard or `truto environment-integrations` and Truto Link.
 
@@ -14,7 +33,7 @@ This reference documents the full `integration.config` schema, the five supporte
 
 ## When to author a new integration
 
-Use this workflow when the integration you need **doesn't exist** in Truto's catalog. Two common cases:
+Use this workflow when the integration you need **is not in** Truto's catalog (search first: `truto integrations list --name <app> -o yaml`). Two common cases:
 
 1. **Customer-private integration** — an internal tool (your own product's API, a private partner API, an ERP that no one else needs) that should appear in your own Link UI alongside the built-ins.
 2. **Pre-shipping a new public integration** — you want to ship support for a third-party service before Truto adds it to the catalog. You can author it now and Truto can later promote it to a built-in without breaking your config.
@@ -25,7 +44,7 @@ If the integration *exists* but you need to tweak its HTTP behavior (custom auth
 
 ## Recommended workflow — `init`, `validate`, push
 
-The CLI exposes the full author loop in three commands. Run them in order.
+The CLI exposes the full manual author loop in three commands. Run them in order. (To generate the config from API docs instead, use `truto integrations build` and the [truto-integrations-build skill](../../truto-integrations-build/SKILL.md); then jump to [Validate](#2-validate-locally).)
 
 ### 1. Scaffold a starter config
 
@@ -114,7 +133,7 @@ After this, install the integration into one of your environments and connect a 
 | `credentials` | `IntegrationCredential` \| `{ [format]: IntegrationCredential }` | Recommended | How customers authenticate. A single object when there's one supported format; a map keyed by format name when there are several. See [Credentials](#credentials). |
 | `authorization` | `IntegrationAuthorization` | Recommended | How the credential is attached to outbound HTTP requests. See [Authorization](#authorization). |
 | `pagination` | `IntegrationPagination` \| null | No | Default pagination strategy for every resource method. Per-method `pagination` overrides this. See [Pagination](#pagination). |
-| `rate_limit` | `IntegrationRateLimit` \| null | No | How Truto detects and reacts to upstream rate-limiting. See [Rate limit](#rate-limit). |
+| `rate_limit` | `IntegrationRateLimit` \| null | No | How Truto detects and reacts to upstream rate-limiting. Set it when the app signals throttling in a non-standard way. See [Rate limit](#rate-limit). |
 | `resources` | `{ [resource]: { [method]: IntegrationResourceMethod } }` | Recommended | The HTTP endpoints. Outer key is the resource name (e.g. `contacts`), inner key is the method name (e.g. `list`, `get`, or a custom name like `merge`). See [Resources & methods](#resources--methods). |
 | `webhook` | `IntegrationWebhookConfig` \| null | No | Inbound webhook receiver: signature verification, verification handshake, payload reshape. See [Webhooks (inbound)](#webhooks-inbound). |
 | `actions` | `{ [action]: IntegrationAction }` | No | Lifecycle hooks (`post_install`, `validation`, `refresh_token`, `post_connect_user_form`) and arbitrary named actions. See [Actions (lifecycle hooks)](#actions-lifecycle-hooks). |
@@ -136,6 +155,8 @@ The `credentials` field describes what the customer enters or grants in the Link
 | `oauth2_client_credentials` | `IntegrationOAuth2ClientCredential` | Two fields (`client_id` + `client_secret`); Truto fetches a token via the client-credentials grant. | Service-to-service integrations with no end-user (data warehouses, internal APIs). |
 | `oauth` | `IntegrationOAuthCredential` | A 3-legged OAuth 1.0a redirect flow. | Legacy APIs (older Twitter, Trello, some bookkeeping tools). Rare. |
 | `keka_oauth` | `IntegrationKekaOAuthCredential` | A combined `client_id` + `client_secret` + `api_key` form. | Vendor-specific shape used by the Keka HRMS connector. |
+
+> **What Truto does with the credential.** It stores credentials AES-256 encrypted (or in your own key store, Pro). It refreshes OAuth tokens 1 to 3 minutes before they expire, once per account under a lock, so concurrent calls never race. Token refreshes and connecting an account are never counted as API calls. The formats cover OAuth 2.0, OAuth 2.0 client credentials, API keys, JWT, OAuth 1.0 and AWS STS.
 
 > **Single vs. multi-format.** When an integration only supports one auth format, `credentials` is a single `IntegrationCredential` object. When it supports several (e.g. an integration that accepts either OAuth or a personal API key), `credentials` is a map keyed by format name: `{ "api_key": { ... }, "oauth2": { ... } }`. The customer picks one in the Link UI.
 
@@ -208,7 +229,7 @@ For **HTTP Basic Auth**, use `format: "api_key"` with two fields (`username` + `
 
 Truto runs the authorization-code flow, exchanges the code for an access token, and stores it on the account's context. The token is automatically used by `authorization.format: "bearer"`. For PKCE, BYOA (Bring Your Own App), refresh-token semantics, and customer-collected pre-OAuth fields (e.g. a `subdomain`), see the full `IntegrationOAuth2Credential` component in `openapi.yml`.
 
-> **BYOA — Bring Your Own App.** When a customer wants to use *their own* OAuth client (their app's branded consent screen, their app's rate-limit allowance) instead of Truto's, they install the integration with an `environment-integration.override.credentials` blob that supplies their `client.id` and `client.secret`. The base integration ships with a "dummy" or shared client; the env-integration override replaces it. See [Customizing Integrations § Override authorization](./customizing-integrations.md#1-override-authorization) and the `EnvironmentIntegrationCredentialOverride` component in `openapi.yml`.
+> **BYOA — Bring Your Own App.** When a customer wants to use *their own* OAuth client (their app's branded consent screen, their app's rate-limit allowance) instead of Truto's, they install the integration with an `environment-integration.override.credentials` blob that supplies their `client.id` and `client.secret`. The base integration ships with a "dummy" or shared client; the env-integration override replaces it. Your own OAuth apps work on every plan, Free included. Only a custom OAuth redirect domain needs Pro. See [Customizing Integrations § Override authorization](./customizing-integrations.md#1-override-authorization) and the `EnvironmentIntegrationCredentialOverride` component in `openapi.yml`.
 
 ### `oauth2_client_credentials`
 
@@ -422,7 +443,7 @@ For the **`dynamic`** strategy (full JSONata-driven loop with `get_initial_pagin
 
 ## Rate limit
 
-`rate_limit` tells Truto how to detect upstream throttling and how long to back off. All three fields are JSONata expressions evaluated against the response (scope: `headers`, `status`):
+`rate_limit` tells Truto how to detect upstream throttling and how long to back off. When your expressions match the app's throttling, Truto pauses and reschedules the request, and can return the app's `ratelimit-*` state to the caller. An app's rate-limit response is not a `2xx`, so it is not a counted call. All three fields are JSONata expressions evaluated against the response (scope: `headers`, `status`):
 
 ```json
 {

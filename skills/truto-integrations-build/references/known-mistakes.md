@@ -62,7 +62,7 @@ Patterns that have broken real integrations before. Check a new or edited integr
 
 ## Zero MCP tools from missing descriptions
 
-**Looks like:** not one method on the integration has a `description` doc row or an inline description, so the whole integration exposes no MCP tools -- it still works fine over the proxy/unified APIs, but an LLM agent can't discover it. Seen on timely, zohobooks, zscaler, confluenceonprem and linksquares.
+**Looks like:** not one method on the integration has a `description` doc row or an inline description, so the whole integration exposes no MCP tools. It still works over the Proxy and unified APIs, but an AI agent on the account's MCP server cannot discover it. Each method's description and schemas become the tool description the agent reads, so write them for an agent. Seen on timely, zohobooks, zscaler, confluenceonprem and linksquares.
 
 **CLI:** WARN, deliberately, not an ERROR -- a missing tool doesn't break the integration itself, and this is true for brand-new and existing integrations alike. The build summary calls out the gap either way.
 
@@ -104,7 +104,7 @@ Patterns that have broken real integrations before. Check a new or edited integr
 
 ## No credential check at connect
 
-**Looks like:** the connecting user types in an API key or a username and password, and nothing calls the provider while the account connects: no `request` step in `post_install` or `validation` (a `post_install` that only copies a field into the label calls nothing). A wrong or revoked key then shows "Connection successful", and the account looks active until its first real request fails. 53 of 119 integrations created after Oct 1, 2026 shipped like this.
+**Looks like:** the connecting user types in an API key or a username and password, and nothing calls the provider while the account connects: no `request` step in `post_install` or `validation` (a `post_install` that only copies a field into the label calls nothing). A wrong or revoked key then shows "Connection successful", and the account looks active until its first real request fails. It is a common miss.
 
 **CLI:** lint WARNs (`credential_check`). For a typed API key, a new build first appends a request to a current-user read (one whose path has no unfilled `{{…}}`) at the end of `post_install`; with none, it stops the integration's config and asks which read any valid key can make. OAuth and token formats call the provider while connecting, so they are not flagged.
 
@@ -127,4 +127,4 @@ Nothing in the CLI catches these yet -- they stay here as "check by hand" rather
 
 ## Adding to this list
 
-When a method turns out wrong after it went live, fix the integration first -- this list is not where that happens. If the mistake is a new shape, not already covered above, add it here (in the same PR or a follow-up skills PR) with the vendor example that showed it. Keep the entry to the same three parts: what it looks like, how (or whether) the CLI flags it, and the fix.
+When a method turns out wrong after it went live, fix the integration first -- this list is not where that happens. If the mistake is a new shape, not already covered above, add it here (in the same change or a follow-up) with the vendor example that showed it. Keep the entry to the same three parts: what it looks like, how (or whether) the CLI flags it, and the fix.

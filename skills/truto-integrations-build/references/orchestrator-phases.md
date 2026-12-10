@@ -144,10 +144,10 @@ After you **accept** a refinement, the CLI asks: *"Save this as a learning for f
 
 After Phase B, the build silently generates per-method documentation rows:
 
-- **description** -- one-sentence summary per method
+- **description** -- one-sentence summary per method. It becomes the MCP tool description an AI agent reads, so it must say what the method does and when to use it
 - **query_schema** -- YAML-encoded JSON Schema for query parameters
 - **body_schema** -- YAML-encoded JSON Schema for request body
-- **response_schema** -- YAML-encoded JSON Schema for the response shape (post `response_path` unwrap, per-record). Consumed by the SuperAI / MCP toolset.
+- **response_schema** -- YAML-encoded JSON Schema for the response shape (post `response_path` unwrap, per-record). Consumed by the MCP toolset (each connected account's MCP server), so agents know which fields a tool returns.
 
 Plus integration-wide documentation rows when applicable:
 

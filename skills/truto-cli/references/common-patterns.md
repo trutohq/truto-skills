@@ -10,7 +10,7 @@ truto integrations list --limit 10
 truto integrations list --limit 10 --next-cursor abc123
 ```
 
-For exhaustive pagination (all pages), use `export` instead:
+For all pages, use `export` instead. Each page it reads is a billed API call (Free allows 25,000 a month), so filter with `-q` when you can:
 
 ```bash
 truto export crm/contacts -a <id> -o ndjson --out all-contacts.ndjson
@@ -31,7 +31,7 @@ truto workflow-runs list --status completed
 
 When `-o` is set to `json`, `yaml`, `csv`, or `ndjson`, decorative status messages are suppressed — only structured data reaches stdout. Errors always go to stderr.
 
-> **For LLM-driven workflows, always pass `-o json` or `-o ndjson`.** The default `-o table` silently truncates IDs, URLs, and JSON/HTML bodies to fit the terminal — you'll lose data without any indication.
+> **For agent workflows, always pass `-o json` or `-o ndjson`.** The default `-o table` silently truncates IDs, URLs, and JSON/HTML bodies to fit the terminal — you'll lose data without any indication.
 
 ### Pick the right format for the consumer
 
@@ -80,7 +80,7 @@ truto integrations list -o json | jq '.[].id'
 # Count records (ndjson — one object per line, safe to count)
 truto export crm/contacts -a <id> -o ndjson | wc -l
 
-# Feed into another command
+# Feed into another command (every read and every write is a billed call)
 truto export crm/contacts -a <id> -o ndjson | \
   jq -c '{email: .email}' | \
   truto proxy email-list -m create -a <other-id> --stdin
@@ -122,7 +122,7 @@ cat batch-requests.json | truto batch --stdin
 
 ## Profiles
 
-Profiles are stored at `~/.truto/config.json`.
+Profiles are stored at `~/.truto/config.json`. A profile holds one token for one environment: use one profile per environment (for example `staging`, `production`) and pass `-p <name>` so a command never hits the wrong one.
 
 ```bash
 # List all profiles
@@ -159,7 +159,7 @@ truto integrations list -v
 
 ## Discovery Workflow
 
-Recommended first steps when exploring a new Truto setup or before calling any data-plane command:
+Run these first in a new setup, and before any data-plane command:
 
 ```bash
 # 1. Check your identity and team
@@ -176,7 +176,7 @@ truto unified <model> <resource> -a <account-id> -o json   # routes from capabil
 truto proxy   <resource>         -a <account-id> -o json   # routes from capabilities.proxy
 ```
 
-`truto capabilities` is the **default discovery command** — a clean, paginated menu of resources × methods per surface (`--type proxy|unified|all`) with optional filters (`--methods <list>`, `--resource <name>`, `--no-has-description`). Pass an integrated-account UUID to learn what THAT account can do, or an integration slug to see what the integration supports in general.
+`truto capabilities` is the **default discovery command** (not a billed call): a clean, paginated menu of resources × methods per surface (`--type proxy|unified|all`) with optional filters (`--methods <list>`, `--resource <name>`, `--no-has-description`). Pass an integrated-account UUID to learn what THAT account can do, or an integration slug to see what the integration supports in general.
 
 When you need the full JSON Schema for a specific method's query params or request body — i.e. *after* capabilities tells you the method exists — drop down to `truto accounts tools <account-id> --methods list,get -o json`. It's verbose by design; don't lead with it.
 
@@ -238,7 +238,7 @@ This replaces the pattern of `accounts get <id> -o json | jq '{...}'` for the "w
   - `export`: `json`
   - `get` subcommands: `json`
   - `custom`: `json`
-6. `**-o table` silently truncates** IDs, URLs, and JSON/HTML bodies. Never script against it. LLM-driven workflows should always use `-o json` or `-o ndjson`.
+6. `**-o table` silently truncates** IDs, URLs, and JSON/HTML bodies. Never script against it. Agent workflows should always use `-o json` or `-o ndjson`.
 7. `**-o json` + `head`/`less`/early-close consumers ⇒ truncated mid-token ⇒ `jq: parse error`.** Pipe to `-o ndjson` instead, or redirect `-o json` to a file before processing. See [Output Piping → The `-o json | head` trap](#the--o-json--head-trap-and-how-to-avoid-it) above.
 8. `**truto accounts list` server-side filters**: `--tenant-id`, `--integration-name` (alias `--integration.name`), `--status`, `--features-super-query` (alias `--features.super_query`), `--created-at`, `--updated-at`. Reach for these before falling back to client-side `jq` shaping. `**--profile` does NOT scope by integration** — it only swaps the token + URL. See [admin-commands.md → Integrated Accounts](admin-commands.md#integrated-accounts-truto-accounts).
 9. **Unified `update` without an ID:** Sends PATCH to the collection endpoint. May or may not be supported depending on the integration.

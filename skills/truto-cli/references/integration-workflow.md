@@ -1,6 +1,6 @@
 # Integration and mapping artifact workflow
 
-Build, optionally edit the artifact, prepare, show the human the plan, then execute that plan on their approval. Reports and fresh checks are automatic.
+Use this when you build an integration from API docs (a missing integration) or generate unified mapping rows. Building is free on every plan. Your own custom unified models need the Pro add-on ([Plans and Billing](../../truto/references/plans-and-billing.md)). Order: build, optionally edit the artifact, prepare, show the human the plan, then execute that plan on their approval. Reports and fresh checks are automatic. Skills with the full build loop: **truto-integrations-build** and **truto-unified-mappings**.
 
 ```bash
 truto integrations build https://docs.example.com/openapi.json acme
@@ -60,6 +60,8 @@ truto profiles set test-account.acme <account-id>
 truto integrations apply acme.integration.json --test-account <account-id>
 truto unified-mappings apply acme.crm.mappings.json --test-account <account-id>
 ```
+
+Every read a test or mapping sample makes against a test account is a real request to the app and a billed API call. Use a test account (the app's own sandbox or test org, if it has one) or a low-volume account, and keep the sample count small on Free.
 
 The invocation account overrides the profile mapping. Marked accounts apply only when the token comes from the profile: an explicit `-p` beats `TRUTO_API_TOKEN`/`TRUTO_API_URL`, and a missing `-p` profile is an error. A mapping build samples only `--account`, the marked test account or an account picked at the prompt, never the profile's `defaultIntegratedAccount`. Use only the user's authorized target/account. Marking or testing discloses that reads can refresh tokens, change Truto reauth/forbidden state, emit ordinary auth/forbidden webhooks and affect sync jobs. Probes stop after the first provider 401 or failed refresh for an account; the first read goes alone, so a dead credential meets one 401. Provider mutations are never verification probes.
 

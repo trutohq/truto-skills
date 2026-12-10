@@ -1,6 +1,14 @@
 # Workflows
 
-Workflows are event-driven automations triggered by Truto events (e.g., account connection). They run a sequence of steps in response to a trigger.
+Use a workflow to run Truto work on its own when a Truto event fires. The usual case: start a sync job the moment a customer's account becomes `active`, so your product has data without extra code. Workflows react to Truto events only. For a time schedule, use a sync job cron trigger ([Sync Jobs](./sync-jobs.md#sync-job-cron-triggers)). To get event data into your backend, use a webhook ([Webhooks & Notifications](./webhooks-and-notifications.md)).
+
+Workflows are on every plan. CLI: `truto workflows list|get|create|update|delete`, `truto workflow-runs list|get|delete`.
+
+## Plan and limits
+
+- A workflow run that starts a sync job makes the same API calls that sync job makes, and each successful request is one call ([what counts](./plans-and-billing.md#what-counts-as-a-call)).
+- Some plans cap workflow runs per UTC day. At the cap, Truto skips the run and does not retry it. The `429` has `truto_error_code` `plan_daily_limit`; wait for the next UTC day (`resets_at`) or email support@truto.one. See [limit errors](./plans-and-billing.md#limit-errors).
+- A Free team over its 25,000 monthly calls gets `429` `free_plan_call_limit` from the sync the workflow starts: add a card in Settings > Billing, or wait for `resets_at`.
 
 ## Endpoints
 
@@ -40,7 +48,7 @@ curl -X POST https://api.truto.one/workflow \
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `trigger_name` | string | Yes | Event that triggers the workflow. Must reference an existing trigger (e.g., `integrated_account:active`). |
+| `trigger_name` | string | Yes | Event that starts the workflow. Must be an existing trigger name, for example `integrated_account:active`. An unknown name returns `NotFoundError`. |
 | `environment_id` | uuid | Auto | Auto-set from API token |
 | `config` | object | Yes | Workflow configuration with steps |
 
@@ -146,6 +154,8 @@ Failed runs include `result.error` and per-step `error` strings. `GET /workflow-
 
 ## Gotchas
 
-- `trigger_name` must exist in the `workflow_trigger` table before creating a workflow. If the trigger doesn't exist, you'll get a `NotFoundError`.
-- Steps run sequentially, not in parallel.
-- The only supported step `action` is `run_sync_job`. Unknown actions return `BadRequestError`.
+- An unknown `trigger_name` returns `NotFoundError`. Use a real event name, such as `integrated_account:active` (the account is ready for API calls; see [Connection Flow](./connection-flow.md)).
+- Steps run in order, one after the other, never in parallel.
+- The only supported step `action` is `run_sync_job`. Any other action returns `BadRequestError`.
+- There is no `POST /workflow-run`. Truto creates runs when the event fires. To run a sync job by hand, call `POST /sync-job-run`.
+- A failed run keeps its error in `result.error` and in each step's `error`. Read it with `GET /workflow-run/:id` before you change the workflow.
