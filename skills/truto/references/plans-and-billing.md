@@ -49,6 +49,19 @@ The Proxy API is on every plan, so default to it when the person has no Pro. Sug
 - A spend limit sends alerts at 80% and 100%; a hard stop is optional. Inbound webhooks are always accepted.
 - Team admins get emails at 80% and 100% of the Free limits.
 
+### Billing steps to give the person
+
+Billing changes are made by a team admin in the dashboard. An agent never makes them through the API: give the person the link and the steps.
+
+| The person needs to | Steps |
+|---|---|
+| Go to Pay as you go, or verify the team | Open https://app.truto.one/settings/billing. Click **Add card** and save the card. Adding a card charges nothing by itself. |
+| Turn on Pro (unified APIs, no Truto branding and the other Pro features) | Open https://app.truto.one/settings/billing. Add a card first if there is none. In **Add-ons**, turn on **Pro** ($499 a month, billed only for the months it is on). |
+| Set or raise a spend limit | Open https://app.truto.one/settings/billing. In **Spend limit**, set the **Monthly limit** (or **No limit**), choose whether to **Stop API calls at the limit**, then click **Save limit**. |
+| Fix a failed top-up or an unpaid balance | Open https://app.truto.one/settings/billing and update the card. |
+
+After a change, retry the call that failed. A new add-on can take up to a minute to apply.
+
 ## What counts as a call
 
 - Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free.
@@ -85,7 +98,7 @@ A team admin turns on **Remove Truto branding** in **Settings > Branding**. It n
 
 - Check plan gates before a call: `GET /team/{id}` (any team member, API tokens too) returns `entitlements` with `has_plan`, `trial_ends_at`, `trial_grace_ends_at` and `features.<feature>` (for example `unified_crm`, `datastores`). Use it to pick the Proxy API or a unified API before you get a `402`. A missing field or feature means allowed.
 
-- Billing is dashboard work for a team admin. `/billing/*` endpoints answer `403` to an API token, so do not try to add a card, read the bill or change a spend limit with the CLI or API. Send the person to https://app.truto.one/settings/billing.
+- Billing is dashboard work for a team admin. `/billing/*` endpoints answer `403` to an API token, so do not try to add a card, read the bill or change a spend limit with the CLI or API. Give the person the link and the [billing steps](#billing-steps-to-give-the-person).
 - Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
 - Never retry a `402`. Tell the person the fix from the table below. For a plan-limit `429`, see the table below: some clear after `Retry-After` or `resets_at`, some need a fix.
 - Do not loop a failing call. Fix the cause first.
