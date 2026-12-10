@@ -23,7 +23,7 @@ There is nothing to install to use the unified, proxy or custom API. You call th
 
 ## Which plan does this need
 
-[Plans and Billing](./references/plans-and-billing.md) holds all plan facts. https://truto.one/pricing is the source of truth for prices. The short version:
+[Plans and Billing](./references/plans-and-billing.md) holds all plan facts. https://truto.one/pricing is the source of truth for prices, and [Plan limits](https://truto.one/docs/api-reference/overview/plan-limits) lists every limit value; `truto limits` (or `GET /team/{id}/limits`) shows this team's limits and what it used. For Gmail, Calendar, Drive and other Google apps (weights per call, Truto's app vs your own), read the [Google on Truto guide](https://truto.one/docs/guides/integrations/google). The short version:
 
 | You want | Plan |
 |---|---|

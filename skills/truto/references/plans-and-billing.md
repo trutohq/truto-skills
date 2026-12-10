@@ -1,6 +1,6 @@
 # Plans, Billing and Team Verification
 
-Read this when the person asks what Truto costs, which plan a feature needs, or how to go to production, and when a call fails with a plan-limit `402` or `429`. https://truto.one/pricing is the source of truth for prices; this page can lag it.
+Read this when the person asks what Truto costs, which plan a feature needs, or how to go to production, and when a call fails with a plan-limit `402` or `429`. https://truto.one/pricing is the source of truth for prices, and [Plan limits](https://truto.one/docs/api-reference/overview/plan-limits) lists every limit value per plan; this page can lag them.
 
 ## What Truto is
 
@@ -72,7 +72,7 @@ After a change, retry the call that failed. A new add-on can take up to a minute
 
 ## Truto's own (managed) OAuth apps
 
-Customers can connect Google, Microsoft and QuickBooks through Truto's OAuth apps, with no app or security review of your own. Truto's Google OAuth app is CASA Tier 2.
+Customers can connect Google, Microsoft and QuickBooks through Truto's OAuth apps, with no app or security review of your own. Truto's Google OAuth app is CASA Tier 2. The [Google on Truto guide](https://truto.one/docs/guides/integrations/google) has the full weight per Google API method, worked examples per use case, and answers to common Google questions.
 
 | App | Price |
 |---|---|
@@ -96,6 +96,7 @@ A team admin turns on **Remove Truto branding** in **Settings > Branding**. It n
 
 ## What an agent can and cannot do here
 
+- Check this team's limits and usage before bulk work: `truto limits` (CLI 1.0.50+), or `GET /team/{id}/limits` with an API token (any team member). Each row has `key` (the `limit_key` errors return), `limit` (null means no cap), `used`, `resets_at` and `counted_at`; the top level has `plan`, `pro`, the month and day reset times and the team API rate. Usage is counted hourly (connections live). A `503 team_limits_unavailable` means retry after 60 s.
 - Check plan gates before a call: `GET /team/{id}` (any team member, API tokens too) returns `entitlements` with `has_plan`, `trial_ends_at`, `trial_grace_ends_at` and `features.<feature>` (for example `unified_crm`, `datastores`). Use it to pick the Proxy API or a unified API before you get a `402`. A missing field or feature means allowed.
 
 - Billing is dashboard work for a team admin. `/billing/*` endpoints answer `403` to an API token, so do not try to add a card, read the bill or change a spend limit with the CLI or API. Give the person the link and the [billing steps](#billing-steps-to-give-the-person).

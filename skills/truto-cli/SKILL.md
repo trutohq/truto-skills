@@ -120,7 +120,7 @@ truto whoami
 truto whoami -o json        # machine-readable
 ```
 
-CLI 1.0.50 and later also print `team_verified`, when the API sends it. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token.
+CLI 1.0.50 and later also print `team_verified`, when the API sends it. `truto limits` (CLI 1.0.50+) prints the team's plan, every limit by its key (the `limit_key` in a 402/429 error), what is used and when it resets; `-o json` gives the `GET /team/{id}/limits` body. Run it before bulk exports, syncs or load tests. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token.
 
 Credentials are stored in `~/.truto/config.json` on macOS/Linux (`%USERPROFILE%\.truto\config.json` on Windows). Manage multiple profiles:
 
