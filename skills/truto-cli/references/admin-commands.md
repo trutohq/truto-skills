@@ -625,7 +625,7 @@ truto daemon-job-triggers delete <id>
 
 ### Gates (`truto gates`)
 
-Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). Pricing lists static IPs on Pay as you go; if `truto gates create` returns 402 `add_on_required`, email support@truto.one.
+Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). A gate is your own proxy host. Truto's own static IPs (on Pay as you go) are a separate thing: ask support@truto.one to add them.
 
 > CLI command is `gates`, not `static-gates`. API path is `static-gate`.
 

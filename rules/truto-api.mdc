@@ -50,7 +50,7 @@ Unified and proxy `POST`/`PATCH`, custom-method `POST`, and `POST /batch-request
 
 ## Errors you must handle
 
-- `429` with no `truto_error_code`: a Truto rate limit (100/1 s and 500/10 s per token, 50/10 s per integrated account, 2,000/10 s per IP). Wait `Retry-After`, then retry with backoff.
+- `429` with no `truto_error_code` and no `truto_is_remote_error`: a Truto rate limit (100/1 s and 500/10 s per token, 50/10 s per integrated account, 2,000/10 s per IP). Wait `Retry-After`, then retry with backoff.
 - `429` `plan_api_rate_limit`: more than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). Wait `Retry-After` (10), then retry.
 - `429` with `truto_is_remote_error: true`: the app rate-limited the call. Honor its `Retry-After`.
 - `402` (`unified_add_on_required`, `add_on_required`, ...): never retry. `429` `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at` or need a fix; `truto_app_call_limit` never resets (add a card or use your own OAuth app); `plan_concurrent_sync_runs` clears after `Retry-After`; `plan_daily_limit` clears at `resets_at` (00:00 UTC). Tell the person: add a card in Settings > Billing (https://app.truto.one/settings/billing), turn on Pro, or use the Proxy API.

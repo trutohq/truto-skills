@@ -56,7 +56,7 @@ Truto's own errors carry `truto_error_code`. Branch on it, not on the message.
 | 401 without `truto_is_remote_error` | The caller's Truto API token is wrong. Check `TRUTO_API_TOKEN` and its environment |
 | 403 with `truto_error_insight.forbidden_error.value.missing_scopes` | Reconnect the account with the added scopes |
 
-The full list is in [Plans and Billing](./references/plans-and-billing.md#limit-errors). Never retry a `402`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at` or need a fix. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `429` with no `truto_error_code` is a Truto rate limit (wait `Retry-After`); one with `truto_is_remote_error: true` is the app's.
+The full list is in [Plans and Billing](./references/plans-and-billing.md#limit-errors). Never retry a `402`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at` or need a fix. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `429` with no `truto_error_code` and no `truto_is_remote_error` is a Truto rate limit (wait `Retry-After`); one with `truto_is_remote_error: true` is the app's.
 
 ## When to Use
 

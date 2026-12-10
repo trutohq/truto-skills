@@ -57,7 +57,7 @@ Billing changes are made by a team admin in the dashboard. An agent never makes 
 |---|---|
 | Go to Pay as you go, or verify the team | Open https://app.truto.one/settings/billing. Click **Add card** and save the card. Adding a card charges nothing by itself. |
 | Turn on Pro (unified APIs, no Truto branding and the other Pro features) | Open https://app.truto.one/settings/billing. Add a card first if there is none. In **Add-ons**, turn on **Pro** ($499 a month, billed only for the months it is on). |
-| Set or raise a spend limit | Open https://app.truto.one/settings/billing. In **Spend limit**, set the **Monthly limit** (or **No limit**), choose whether to **Stop API calls at the limit**, then click **Save limit**. |
+| Set or raise a spend limit | Open https://app.truto.one/settings/billing. In **Spend limit**, set the **Monthly limit** (at least $5; leave it empty for no limit), choose whether to **Stop API calls at the limit**, then click **Save limit**. |
 | Fix a failed top-up or an unpaid balance | Open https://app.truto.one/settings/billing and update the card. |
 
 After a change, retry the call that failed. A new add-on can take up to a minute to apply.
@@ -117,7 +117,7 @@ These are Truto's own limits (https://truto.one/docs/api-reference/overview/rate
 | Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s across the team on Free, 1,000 on Pay as you go. `429 plan_api_rate_limit`, `Retry-After: 10` |
 
 - `POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits.
-- A 429 with `truto_is_remote_error: true` is the app's own rate limit. A 429 with no `truto_error_code` is a Truto rate limit (wait `Retry-After`).
+- A 429 with `truto_is_remote_error: true` is the app's own rate limit. A 429 with no `truto_error_code` and no `truto_is_remote_error` is a Truto rate limit (wait `Retry-After`).
 - When the integration reads them, the app's rate-limit state comes back in `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset`.
 - An "overloaded" 429 has `Retry-After` of 30 to 90 s.
 
@@ -137,7 +137,7 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 | 402 `truto_app_balance_empty` | A top-up failed and the balance is empty. After 3 US business days, Google and QuickBooks calls on Truto's apps stop; other calls keep running | Update the card in Settings > Billing |
 | 402 `billing_restricted` | The balance has been unpaid for 14 days. New connections are paused; existing ones keep working | Pay or update the card in Settings > Billing |
 | 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). `Retry-After: 10` | Wait `Retry-After`, then retry |
-| 429 `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`), when the plan sets one. Counts are of the UTC day, taken once an hour. At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped (not retried) | Wait for `resets_at` (00:00 UTC), or ask support@truto.one |
+| 429 `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`), when the plan sets one. Counts are of the UTC day, taken once an hour. At the webhook-delivery cap, deliveries are never dropped: new sync, workflow and daemon job runs are refused, and scheduled runs and workflows are skipped (not retried) | Wait for `resets_at` (00:00 UTC), or ask support@truto.one |
 | 429 `plan_concurrent_sync_runs` | Too many sync runs at once for the plan. `Retry-After: 60` | Wait `Retry-After` or for running syncs to finish |
 | 400 `plan_count_limit` | A create when the environment or team is at a `max_*` limit (for example `max_sync_jobs`). The body has `limit_key`, `limit` and `used`. It does not reset | Delete one, or contact support@truto.one to raise the limit |
 | 503 `free_plan_limits_unavailable` | Truto cannot check the limits right now (Free team) | Retry after 60 s |
@@ -149,4 +149,4 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 - `429` `truto_app_call_limit`: never resets. Add a card, or use your own OAuth app.
 - `429` `plan_api_rate_limit` and `plan_concurrent_sync_runs`: clear after `Retry-After`.
 - `429` `plan_daily_limit`: clears at `resets_at` (00:00 UTC).
-- A `429` with no `truto_error_code` is a Truto rate limit (wait `Retry-After`). One with `truto_is_remote_error: true` is the app's.
+- A `429` with `truto_is_remote_error: true` is the app's. One with no `truto_error_code` and no `truto_is_remote_error` is a Truto rate limit (wait `Retry-After`).

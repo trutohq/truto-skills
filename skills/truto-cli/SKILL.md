@@ -30,7 +30,7 @@ Errors you can see in CLI output (the body has `truto_error_code`). Never retry 
 | --- | --- |
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Tell the person to add a card (Pay as you go), or wait for `resets_at` (start of the UTC month). Stop bulk work. |
 | 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting or on `POST /integrated-account`, not at `link-tokens create`). Delete a connection with `truto accounts delete <id>`, or add a card. |
-| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
+| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks apps. Add a card, or connect with your own OAuth app. |
 | 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. It never resets. Add a card, or use your own OAuth app. |
 | 402 `unified_add_on_required`, `add_on_required` | The command needs Pro. Use `truto proxy` instead, or turn on Pro in the dashboard. |
 | 429 `spend_limit_reached` | The team's hard spend limit is hit. Raise it in Settings > Billing. |
@@ -40,7 +40,7 @@ Errors you can see in CLI output (the body has `truto_error_code`). Never retry 
 | 429 `plan_concurrent_sync_runs` | Too many sync runs at once. Wait `Retry-After` (60), or for running syncs to end. |
 | 400 `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`; body has `limit_key`, `limit`, `used`). It does not reset. Delete one, or contact support@truto.one. |
 | 503 `free_plan_limits_unavailable` | Retry after 60 seconds. |
-| 429 with `Retry-After`, no `truto_error_code` | Truto's rate limit: 100 requests/s and 500/10 s per API token, 50/10 s per integrated account. Wait `Retry-After` seconds, then lower the request rate. |
+| 429, no `truto_error_code`, no `truto_is_remote_error` | Truto's rate limit: 100 requests/s and 500/10 s per API token, 50/10 s per integrated account. Wait `Retry-After` seconds, then lower the request rate. |
 | 429 with `truto_is_remote_error: true` | The app's own rate limit. Wait `Retry-After` and check `ratelimit-remaining`. |
 
 The CLI cannot read or change billing: `/billing/*` answers 403 to an API token. Send the person to https://app.truto.one/settings/billing. Full table and rate limits: [Plans and Billing](../truto/references/plans-and-billing.md).
@@ -120,7 +120,7 @@ truto whoami
 truto whoami -o json        # machine-readable
 ```
 
-CLI 1.0.50 and later also print `team_verified`, when the API sends it. `truto limits` (CLI 1.0.50+) prints the team's plan, every limit by its key (the `limit_key` in a 402/429 error), what is used and when it resets; `-o json` gives the `GET /team/{id}/limits` body. Run it before bulk exports, syncs or load tests. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token.
+CLI 1.0.50 and later also print `team_verified`, when the API sends it. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token. `truto limits` (CLI 1.0.50+) prints the team's plan, every limit by its key (the `limit_key` in a 402, 429 or 400 error), what is used and when it resets; `-o json` gives the `GET /team/{id}/limits` body. Run it before bulk exports, syncs or load tests.
 
 Credentials are stored in `~/.truto/config.json` on macOS/Linux (`%USERPROFILE%\.truto\config.json` on Windows). Manage multiple profiles:
 

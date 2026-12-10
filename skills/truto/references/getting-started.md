@@ -21,7 +21,7 @@ By the end of this tutorial you'll have:
 - An API token for that environment, created in the dashboard. Store it as `TRUTO_API_TOKEN` in your shell. (`truto login` in Step 1 saves a token for you after browser approval, so you can skip this for local work.)
 - Node.js 18+ (for the link-token route examples) or any backend that can speak HTTP.
 
-> Why the dashboard? Tokens, environments, and team membership are intentionally not API-creatable — they're the **bootstrap** that everything else hangs off. Once you have a token, the CLI and API can do everything else.
+> Why the dashboard? Environments and team membership are intentionally not API-creatable (a token also comes from `truto login`, `truto signup` or agent registration) — they're the **bootstrap** that everything else hangs off. Once you have a token, the CLI and API can do everything else.
 
 ---
 
