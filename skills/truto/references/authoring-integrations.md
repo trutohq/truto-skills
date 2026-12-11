@@ -473,7 +473,7 @@ Backtick-quote header names with hyphens in JSONata: `` headers.`retry-after` ``
 |---|---|---|
 | `signature_verification` | `{ format, config }` | HMAC / JWT / basic-auth verification of the inbound request. Declarative, no JSONata. |
 | `payload_transform` | string (JSONata) | Runs first. Reshapes the inbound payload (`body`, `raw_body`, `headers`, `query_params`); returns the same shape. |
-| `handle_verification` | string (JSONata) | Runs second. Returns `{ type: "verify" \| "payload" \| "meta", verification_response? }` — echo a one-time challenge (Slack `url_verification`, HubSpot URL-verify) with `verify`, or continue with `payload`. |
+| `handle_verification` | string (JSONata) | Runs second. Returns `{ type: "verify" \| "payload" \| "meta", verification_response? }` — echo a one-time challenge (Slack `url_verification`, HubSpot URL-verify, Meta's `GET` `hub.challenge`) with `verify`, or continue with `payload`. |
 
 ### Signature verification
 
@@ -516,7 +516,19 @@ Runs after `payload_transform`. Vendors like Slack send a one-time POST with a `
 }
 ```
 
-Scope: the (transformed) inbound payload as the JSONata root (`body`, `raw_body`, `headers`, `query_params`). Return `{ "type": "verify", "verification_response": { status_code, body, headers } }` to answer and stop, or `{ "type": "payload" }` to continue to signature verification. Any other result (including `null`) skips signature verification but the request is still processed — always return a `type`.
+Scope: the (transformed) inbound payload as the JSONata root (`body`, `raw_body`, `headers`, `query_params`, `context`). Return `{ "type": "verify", "verification_response": { status_code, body, headers } }` to answer and stop, or `{ "type": "payload" }` to continue to signature verification. On a `POST`, `null` or nothing fails the request, and an object with no `type` (or another one) is acknowledged without being processed on the per-account webhook URL but signature-checked and processed on the installed-integration URL, so always return an object with a `type`.
+
+Some vendors check the URL with a `GET` instead. Meta sends `?hub.mode=subscribe&hub.challenge=…&hub.verify_token=…` and expects the challenge back; Acrobat Sign sends an `X-AdobeSign-ClientId` header and expects it back in a header or the body. `handle_verification` runs on a `GET` to any webhook URL too. On a `GET` the body is empty, so read `query_params` or `headers`, and compare a verify token with a value from the stored context. `context` is the account's on the per-account webhook URL, the install's override on the installed-integration URL, and absent on the shared-app URL, so the example below works on the per-account URL. A `verify` answer is sent back, and anything else gets an empty `200`, including a result that isn't an object or an expression that fails. A `GET` is never stored or signature-checked, and an installed-integration or shared-app URL whose integration can't take webhooks there answers it with the `400` a `POST` gets. It can't change the account either: a `verify` answer with `update_context` or `confirm` is a `400`.
+
+```json
+{
+  "webhook": {
+    "handle_verification": "($challenge := $lookup(query_params, \"hub.challenge\"); $lookup(query_params, \"hub.mode\") = \"subscribe\" and $lookup(query_params, \"hub.verify_token\") = context.webhook_password ? { \"type\": \"verify\", \"verification_response\": { \"status_code\": 200, \"body\": $challenge } } : { \"type\": \"payload\" })"
+  }
+}
+```
+
+Read a key that contains a dot with `$lookup`: `query_params.hub.challenge` reads a nested path that isn't there.
 
 ### `payload_transform` — reshape the inbound payload
 
