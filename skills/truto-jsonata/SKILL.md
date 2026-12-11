@@ -1,12 +1,14 @@
 ---
 name: truto-jsonata
-description: Write JSONata expressions for Truto config — unified API mapping overrides, custom unified models, environment integration overrides (auth/pagination/rate-limit/webhooks), sync job templates, workflows, daemon jobs, and scheduled actions. Documents the custom $functions added by @truto/truto-jsonata on top of standard JSONata.
-whenToUse: JSONata in mappings, env-integration overrides, sync jobs, workflows, daemon jobs — read before writing expressions or using $ functions; covers @truto/truto-jsonata builtins.
+description: JSONata expressions for Truto config — unified API mapping overrides (response_mapping, query_mapping), custom unified models, environment integration overrides (auth, pagination, rate-limit, webhooks), sync job transforms, workflows, daemon jobs, scheduled actions. Lists every custom $function from @truto/truto-jsonata with its exact signature, plus the top-level variables each field can read.
+whenToUse: Before you write or edit any JSONata string in Truto config (mappings, env-integration overrides, sync job transform/run_if, workflows, daemon job args_validation, scheduled action run_if), or use a $function (base64, digest, sign, groupBy, mapValues, convertQueryToSql, Markdown/Notion/Slack conversions, XML/CSV/Parquet). Test with `truto jsonata eval` before you save.
 ---
 
 # truto-jsonata — Custom Functions for Truto JSONata Expressions
 
-Use this skill whenever you (or an agent acting on a Truto customer's behalf) write JSONata inside Truto config. Everywhere JSONata appears in Truto config is editable via the public Truto HTTP API — there is no need to fork the platform. The customer-facing surfaces are:
+Truto is integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). Each integration maps an app's API into your schema. JSONata is how you change that mapping, plus auth, pagination, rate-limit detection, webhooks and sync transforms, with no code deploy.
+
+Use this skill whenever you (or an agent acting on a Truto customer's behalf) write JSONata inside Truto config. Every place JSONata appears is editable through the public Truto HTTP API. The surfaces are:
 
 - **Unified API mapping overrides** (the heaviest user) — `POST/PATCH /environment-unified-model-resource-method` `config.response_mapping`, `config.query_mapping`, `config.request_body_mapping`, `config.request_header_mapping`, `config.response_header_mapping`, `config.path_mapping`, `config.error_mapping`, `config.resource.expression` / `config.method.expression`, `config.is_partial_expression`, `config.before[].run_if` / `config.after[].run_if`, `config.side_load.*.response_mapping`
 - **Custom unified models** — `POST /unified-model` + `POST /unified-model-resource-method` (same `config.*` JSONata fields as above, defining the *base* row that environment overrides merge on top of)
@@ -18,6 +20,32 @@ Use this skill whenever you (or an agent acting on a Truto customer's behalf) wr
 - **Integration Scheduled Actions** — `run_if`
 
 Truto evaluates these expressions with the [`@truto/truto-jsonata`](https://github.com/trutohq/truto-jsonata) runtime, which extends standard [JSONata](https://docs.jsonata.org/) with a curated set of custom `$` functions for data conversion, encoding, hashing, lodash-style array/object work, format conversions (Markdown ↔ HTML ↔ Notion ↔ Slack ↔ Google Docs ↔ ADF ↔ PDF), data formats (XML, CSV, Parquet, SQL), and AI helpers.
+
+## Plan and limits
+
+Plan facts live in [Plans, billing and team verification](../truto/references/plans-and-billing.md). https://truto.one/pricing is the source of truth for prices.
+
+| You want to | What it needs |
+|---|---|
+| Call the Proxy API, run sync jobs, set environment integration overrides | Any plan, including Free |
+| Override a pre-built unified API mapping (`/environment-unified-model-resource-method`) | Unified APIs: Pro add-on, or the 30-day trial on every team |
+| Create a custom unified model (`POST /unified-model`) | Pro add-on. Without it the API returns 402 `add_on_required` |
+| Write sync output to your own datastore | Pro add-on (402 `add_on_required` without it) |
+
+Test with `truto jsonata eval` (below). It runs locally: no API token, no call to an app, nothing counts against your plan.
+
+What counts as an API call: each request Truto sends to an app that the app answers with a 2xx. Do not loop a failing call: fix the cause first. A sync job `request` node that pages 3 times is 3 calls. Mapping expressions that run on a unified call add no calls by themselves, but `before`, `after` and `side_load` steps each send their own requests, and each one counts.
+
+Errors you can meet while you work:
+
+| Status, `truto_error_code` | Meaning | Next action |
+|---|---|---|
+| 402 `unified_add_on_required` | Pre-built unified API after the trial, no Pro | Turn on Pro, or call the Proxy API |
+| 402 `add_on_required` | Another Pro feature (custom unified model, datastore) | Turn on Pro |
+| 429 `free_plan_call_limit` | Free plan's 25,000 monthly calls used | Add a card in Settings > Billing, or wait for `resets_at` |
+| 429, no `truto_error_code`, no `truto_is_remote_error` | Truto rate limit (50 requests per 10 s per connected account, 100 per 1 s and 500 per 10 s per API token). Has `Retry-After` | Wait `Retry-After` seconds. Do not loop |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
+| 429, `truto_is_remote_error: true` | The app rate limited you | Fix `override.rate_limit.*` if Truto did not detect it (see Usage in Truto) |
 
 ## When to Use
 
@@ -251,7 +279,7 @@ Functions are grouped by preset. Each function points to its detailed reference.
 - Wrap multi-statement expressions in `( ... ; ... ; finalExpression )` — JSONata uses `;` as a statement separator inside parens; the last expression is the result.
 - Variable bindings: `$name := value`. Function definitions: `function ($args) { body }`.
 - Backtick-quote keys (and resource paths) that contain hyphens or other special characters: `` resources.`knowledge-base`.`page-content` ``.
-- **Test before publish:** use `truto jsonata eval --expression '<jsonata>' --input context.json` (or `--expression-file` / `--context` / `--stdin`) to evaluate locally with the correct top-level bindings (`response`, `error`, `query`, `body`, etc.). For **`response_mapping` only**, when `--input` is just the raw API body, `truto unified test-mapping` is equivalent but can also fetch the mapping from the platform. **Do not** spin up ad-hoc Node scripts — use the CLI (`@truto/truto-jsonata`, no API token).
+- **Test before you save:** use `truto jsonata eval --expression '<jsonata>' --input context.json` (or `--expression-file` / `--context` / `--stdin`) to evaluate locally with the correct top-level bindings (`response`, `error`, `query`, `body`, etc.). For **`response_mapping` only**, when `--input` is just the raw API body, `truto unified test-mapping` is equivalent but can also fetch the mapping from the platform. **Do not** spin up ad-hoc Node scripts — use the CLI (`@truto/truto-jsonata`, no API token).
 
 ## References
 

@@ -7,8 +7,17 @@
 ## What you must establish before writing
 
 1. **Runtime version.** New jobs are **V4** (`default_runtime_version: 4`) — the typed-DAG runtime. You must set this **explicitly**: `POST /sync-job` stamps a legacy default (currently `3`) when it's omitted, so a job created without it will *not* be V4. (Editing an *existing* job? `GET /sync-job/{id}` and match its version — see [P4 · step 1](./debug-sync-jobs.md#step-1--which-runtime-version); pre-V4 jobs use a flat request/transform list, not the V4 DAG, so compose in their shape.)
-2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Qdrant / Mongo), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
+2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
 3. **What to pull.** Which resources/records, and whether it's a full or **incremental** (`state_key`) sync, one destination or fan-out.
+
+## Plan limits that apply
+
+Sync jobs are on every plan. Check these before you build, and tell the person if one applies ([Plans and Billing](../../truto/references/plans-and-billing.md)):
+
+- **Calls.** A test run sends real requests to the app. Each 2xx answer is 1 API call, so a test run on a large account spends calls. On Free (25,000 calls a month), test with a small `args` scope first.
+- **Destinations.** A `webhook` destination works on every plan. A `datastore` destination (sync to your own datastore) needs a datastore, and creating the datastore (`POST /datastore`) needs the Pro add-on (`402 add_on_required`, feature `datastores`). A sync job can only reference a datastore that exists.
+- **Caps.** `429 plan_daily_limit` (`max_sync_runs_per_day`; also `max_webhook_deliveries_per_day`, where deliveries are never dropped and new runs are refused) and `429 plan_concurrent_sync_runs` stop new runs at a plan's daily or concurrent cap. `400 plan_count_limit` stops a create over a `max_*` count (for example `max_sync_jobs`).
+- **Scheduled runs** that hit a plan limit are skipped and not retried. The next schedule fires as normal.
 
 ## Build it
 
@@ -16,7 +25,7 @@ The full V4 config contract — the `resources` DAG, the node types (`request` /
 
 1. **Discover the source surface.** `get_capabilities` on the integration/account to see which unified/proxy resources you can pull, and `describe_api_operation` for `POST /sync-job` to get the exact body schema. Don't guess field names.
 2. **Compose the config** per [Sync Jobs](../../truto/references/sync-jobs.md): `label`, `integration_name`, `args_schema` (every `args.*` placeholder used in `resources`), the `resources` DAG, `mutex_key` / `state_key` if scheduled/incremental, and `default_runtime_version: 4`. Run your draft against the [Authoring Checklist](../../truto/references/sync-jobs.md#authoring-checklist).
-3. **Create** — `POST /sync-job` (an approval-gated write; per [P1](./safe-admin-changes.md), state the label, source, destination, and version in chat *before* you trigger it — the approval card shows only `POST /sync-job`).
+3. **Create** — `POST /sync-job` (an approval-gated write; per [P1](./safe-admin-changes.md), state the label, source, destination, version and environment in chat *before* you trigger it — the approval card shows only `POST /sync-job`. The job goes to the page environment unless you pass `environment_id`, in the body: one in the query isn't read, and the create answers `400`. With no page environment, ask which one).
 4. **Test-run it** — `POST /sync-job-run` with a real `integrated_account_id` and `args` (also approval-gated). This is the real verification; **don't declare success off the create alone.**
 5. **Verify the run** — hand off to [P4](./debug-sync-jobs.md): `GET /sync-job-run/{id}` for `status` / `resource_stats`, and `GET /log` with `log_type: "rapid_bridge"` and `log_type_filter[sync_job_run_id]=…` for the details. Fix and re-run until the destination actually receives data.
 

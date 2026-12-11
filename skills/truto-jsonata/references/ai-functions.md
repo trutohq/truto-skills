@@ -1,6 +1,6 @@
 # AI Functions
 
-AI/ML helpers for Truto JSONata expressions. Useful inside sync job templates that build embeddings or chunked text for downstream vector stores (Qdrant, etc.).
+AI/ML helpers for Truto JSONata expressions. Useful inside sync job templates that build embeddings or chunked text for downstream vector stores (Pinecone, etc.).
 
 ---
 
@@ -60,7 +60,7 @@ Result: `["Hello, Wo", "lo, World", "rld! This", "is a samp", "ample text", "tex
 
 > These functions are most useful inside [Sync Job V4 transform expressions](./usage-in-truto.md#5-sync-job-v4--the-second-largest-jsonata-surface) feeding a vector-store datastore. They can also be used inside unified API mapping overrides if you need to embed/chunk on the read path — see [Unified API Customization](../../truto/references/unified-api-customization.md) for the override workflow.
 
-**Sync Job V4 — `transform.config.expression`** — chunk every page's body and embed each chunk so the downstream destination (e.g. a Qdrant or Pinecone datastore) gets one vector per chunk. The `cohere_api_key` here is a custom field stored in the integrated account context and exposed at the top of scope:
+**Sync Job V4 — `transform.config.expression`** — chunk every page's body and embed each chunk so the downstream destination (e.g. a Pinecone datastore) gets one vector per chunk. The `cohere_api_key` here is a custom field stored in the integrated account context and exposed at the top of scope:
 
 ```
 resources.`knowledge-base`.pages.(

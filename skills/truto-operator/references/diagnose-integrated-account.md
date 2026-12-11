@@ -16,7 +16,7 @@
    - `status` — one of exactly five: `connecting`, `active`, `needs_reauth`, `validation_error`, `post_install_error`.
    - `last_error` — the human-readable failure string.
    - `last_forbidden_error` — `{ resource, method, missing_scopes[], occurred_at }` for the most recent 403.
-   - `authentication_method`, `is_sandbox` — context for what a reconnect would involve.
+   - `authentication_method` — context for what a reconnect would involve.
 2. **The block + capability echo.** `get_capabilities { target: accountId }` returns an `account` block with `status` and **`is_blocked`**. Note: **`is_blocked` is not a field on the account row** — it's computed from a blocklist and surfaced only here. A blocked account (also surfaced as a `503`) means contact support, not reconnect.
 
 > The catalog labels the post-install result `last_action_result`, but the actual response returns `last_action_run_result`. Request it explicitly with `fields` and trust what the response returns.
@@ -36,6 +36,7 @@ A **remote 403 behaves differently.** It records `last_forbidden_error` (`resour
 | `last_forbidden_error.missing_scopes` set (from a 403) — `status` may still be `active` | The connection lacks OAuth scopes for that resource/method | **End user reconnects with the added scopes** — same flow, broader consent |
 | `validation_error` | A required `context` field is missing/invalid | Usually a reconnect — but a missing required `context` field is the **one** case that may warrant a narrow admin `PATCH /integrated-account/{id}` context update, evidence-led, via [P1](./safe-admin-changes.md) (`PATCH` replaces `context` except protected credential paths — send the complete object). **Never** patch credentials. |
 | `post_install_error` | A post-install action failed | Inspect `last_action_run_result` for the failing step; fix the underlying cause (often config or a provider permission), then re-run/reconnect |
+| The end user cannot connect a **new** account: `402` `billing_restricted`, `402` `free_plan_connection_limit`, or `400` `truto_app_connection_limit` | A plan limit on connections (checked when the end user finishes connecting), not an auth problem. `billing_restricted` means 14 days unpaid (new connections paused, existing ones keep working). `free_plan_connection_limit` means over 25 active connections on Free after a 7-day grace | The team admin adds or updates the card in Settings > Billing, or deletes unused connections. See [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors) |
 | `is_blocked: true` / `503` | The account is blocked | Contact `support@truto.one` — not a reconnect, not a write |
 | `active` **and** no `last_forbidden_error` | The account is healthy | This isn't an account problem — return to the calling playbook |
 

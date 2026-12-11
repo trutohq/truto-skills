@@ -1,26 +1,27 @@
 # Getting Started with Truto (Day-1 Tutorial)
 
-This is the fastest path from "I just heard of Truto" to "my application is making real unified-API calls against a real connected account." It strings together the **Truto CLI** for setup and exploration with the **Truto API** for the code that ships in your product.
+Truto is integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). This is the fastest path from a new account to your backend making real calls against a real connected account. It uses the **Truto CLI** to set up and explore, and the **Truto API** for the code that ships in your product. It takes about 15 minutes.
 
-You'll go from zero to a working integration in roughly 15 minutes.
+Everything up to Step 3 runs on the Free plan (25,000 API calls a month, up to 25 connections, no card). Unified APIs in Step 4 are a 30-day trial on Free, then need the Pro add-on; the Proxy API works on every plan. See [Plans and Billing](./plans-and-billing.md). Fresh machine with nothing set up? Start from https://truto.one/setup.md and the `truto-quickstart` skill.
 
 ## What you'll build
 
 By the end of this tutorial you'll have:
 
 1. The Truto CLI installed and authenticated.
-2. A sandbox integrated account connected via `truto link-tokens` + the Truto Link SDK.
+2. A test integrated account connected through a link token and Truto's connect page.
 3. A backend route that mints link tokens for your end-users.
 4. A backend webhook handler that knows when an account is ready.
-5. A first unified-API call against the connected sandbox — the same call your app will make in production.
+5. A first unified-API call against the connected test account — the same call your app will make in production.
 
 ## Prerequisites
 
-- A Truto team and an environment. Both are created via the [Truto Dashboard](https://app.truto.one) (the API doesn't create environments).
-- An API token for that environment, also created via the dashboard. Store it as `TRUTO_API_TOKEN` in your shell.
+- A Truto account. Sign-up is free and self-serve at https://app.truto.one/signup (work email, no card, no sales call; pick US or EU data region). A person must finish the form, because of a captcha. Or the person runs `truto signup` (CLI 1.0.49 and later).
+- A team and an environment. Sign-up creates them. The API does not create environments.
+- An API token for that environment, created in the dashboard. Store it as `TRUTO_API_TOKEN` in your shell. (`truto login` in Step 1 saves a token for you after browser approval, so you can skip this for local work.)
 - Node.js 18+ (for the link-token route examples) or any backend that can speak HTTP.
 
-> Why the dashboard? Tokens, environments, and team membership are intentionally not API-creatable — they're the **bootstrap** that everything else hangs off. Once you have a token, the CLI and API can do everything else.
+> Why the dashboard? Environments and team membership are intentionally not API-creatable (a token also comes from `truto login`, `truto signup` or agent registration) — they're the **bootstrap** that everything else hangs off. Once you have a token, the CLI and API can do everything else.
 
 ---
 
@@ -42,16 +43,17 @@ irm https://cli.truto.one/install.ps1 | iex
 
 Installs to `%USERPROFILE%\.truto\bin\truto.exe`. Open a new terminal after install.
 
-Authenticate with the API token from the dashboard:
+Check what is already set up, then sign in:
 
 ```bash
-truto login --token "$TRUTO_API_TOKEN"
-truto whoami -o json
+truto whoami -o json          # already signed in? you are done
+truto login                   # opens the browser; approve there
+truto login --token "$TRUTO_API_TOKEN"   # or: non-interactive, with a dashboard API token
 ```
 
-On Windows PowerShell, use `$env:TRUTO_API_TOKEN` instead of `"$TRUTO_API_TOKEN"`.
+On Windows PowerShell, use `$env:TRUTO_API_TOKEN` instead of `"$TRUTO_API_TOKEN"`. Add `-p <profile>` to use a named profile.
 
-`truto whoami` prints your profile, API URL, user, and team. If you see your team name, you're in.
+`truto whoami` prints your profile, API URL, user, and team (and `team_verified` from CLI 1.0.50). If you see your team name, you're in.
 
 > **Tip.** Skip `truto login` entirely by setting `TRUTO_API_TOKEN` and passing `--token "$TRUTO_API_TOKEN"` on every command. Useful for CI; `login` is the easier path for local development.
 
@@ -79,16 +81,25 @@ Use `truto integrations list --name <name> -o json` to find the `integration_id`
 
 ---
 
-## Step 3 — Connect your first sandbox account
+## Step 3 — Connect a test account
 
-For the rest of this tutorial we'll use a **sandbox** account — a connection Truto provisions against the integration's sandbox API rather than the live one. Sandboxes don't bill third-party API quota and can be revoked at any time.
+For the rest of this tutorial we'll use a **test account**: sign in to the third-party app with the vendor's test or developer account, not a customer's live one.
 
-The fastest way to get a sandbox is from the dashboard's "Accounts" page → "Connect Sandbox." You'll get an `integrated_account_id` back.
-
-To grab it from the CLI:
+Mint a link token from the CLI and open the connect page with it:
 
 ```bash
-truto accounts list --is_sandbox true -o json
+truto link-tokens create --tenant-id "test-tenant-123" -o json
+# → {"link_token":"..."}
+```
+
+Open `https://app.truto.one/connect-account?link_token=<link_token>` in a browser, pick the integration and sign in with the test account. Steps 5 and 6 build the same flow into your app.
+
+Two things to know. Connections are free, but Free allows up to 25 of them (a `402 free_plan_connection_limit` means delete one or add a card). Until a team admin adds a card in Settings > Billing, the connect screen says "Truto has not verified <team>". That is fine for testing. See [Verify your team](./plans-and-billing.md#verify-your-team).
+
+To grab the account from the CLI:
+
+```bash
+truto accounts list --tenant-id "test-tenant-123" -o json
 ```
 
 Save the `id` field as `$ACCOUNT_ID`. We'll use it everywhere below.
@@ -103,7 +114,9 @@ Before writing any application code, prove the data flow works end-to-end with t
 truto unified crm contacts -a "$ACCOUNT_ID" -o json
 ```
 
-You should see a paginated list of contacts in Truto's unified shape (`id`, `first_name`, `last_name`, `email`, etc.) — regardless of which CRM the sandbox is connected to. That's the point of the unified API: one shape across providers.
+You should see a paginated list of contacts in Truto's unified shape (`id`, `first_name`, `last_name`, `email`, etc.) — regardless of which CRM the account is connected to. That's the point of the unified API: one shape across providers. Each successful page is one API call against your monthly total.
+
+Unified APIs are part of the Pro add-on, with a 30-day trial on Free. After the trial, without Pro, this call gets `402 unified_add_on_required`. Then either call the app's own API through the Proxy API (`truto proxy contacts -a "$ACCOUNT_ID" -o json`; take resource names from `truto capabilities "$ACCOUNT_ID" -o json`), or ask the person to turn on Pro in the dashboard. Do not retry the `402`. See [Plans and Billing](./plans-and-billing.md#which-plan-does-a-feature-need).
 
 Other things to try:
 
@@ -223,7 +236,7 @@ app.post("/api/truto/link-token", async (c) => {
 
 The shape is the same in every framework — a server-side `fetch` to `POST /link-token` carrying the API token. Pick the variant that matches your stack.
 
-Handle one refusal in this route, on the reconnect branch: when `integrated_account_id` names an account whose integration has no usable sign-in method left — every method it has is a bring-your-own-app one (OAuth 2.0 client id, AWS STS access key) with no app credentials configured in the environment — the API answers `400` with `truto_error_code: "app_credentials_not_configured"` and no token. Reconnecting may switch method, so an integration that still has a working method is not refused. That is an admin's job (add the credentials in the integration's Configuration tab — **Use your own OAuth settings**, or **Use your own signing credentials** for AWS STS), not the end user's; return the message to whoever operates the environment rather than showing the end user a reconnect button that cannot work. A body with only `tenant_id` is never refused for this reason.
+Pass `status` and body through on any refusal. Plan limits do not refuse the mint. They refuse the new connection when the end user finishes connecting (`402 free_plan_connection_limit`, `402 billing_restricted`, `400 truto_app_connection_limit`). Those need the team admin, not the end user ([Limit errors](./plans-and-billing.md#limit-errors)). The `app_credentials_not_configured` refusal needs its own handling, on the reconnect branch: when `integrated_account_id` names an account whose integration has no usable sign-in method left — every method it has is a bring-your-own-app one (OAuth 2.0 client id, AWS STS access key) with no app credentials configured in the environment — the API answers `400` with `truto_error_code: "app_credentials_not_configured"` and no token. Reconnecting may switch method, so an integration that still has a working method is not refused. That is an admin's job (add the credentials in the integration's Configuration tab — **Use your own OAuth settings**, or **Use your own signing credentials** for AWS STS), not the end user's; return the message to whoever operates the environment rather than showing the end user a reconnect button that cannot work. A body with only `tenant_id` is never refused for this reason.
 
 > **`TRUTO_API_TOKEN` must stay on the server.** Never expose it to the browser, and never hardcode it in client bundles. The whole point of link tokens is that they're short-lived, single-use credentials safe for the frontend; the API token isn't.
 
@@ -397,6 +410,8 @@ And for the CLI itself:
 
 **Webhook handler isn't being called.** Verify the subscription with `truto webhooks list -o json` and trigger a test with `truto webhooks test --id <webhook-id>`. If your URL is local, expose it with [ngrok](https://ngrok.com) or similar.
 
-**Sandbox writes return 405.** Sandboxes are read-only by design. Either connect a real account (carefully — it touches the live third-party API) or move write tests to the proxy with a stubbed provider.
+**`429`.** With `truto_error_code: free_plan_call_limit`, the 25,000 free calls are used: add a card or wait for `resets_at`. Without a code, it is a rate limit: wait `Retry-After` seconds (50 requests per 10 s per integrated account). With `truto_is_remote_error: true`, the app itself is rate limiting.
+
+**`402` with `truto_error_code`.** A plan gate, not a bug. Read the code in [Limit errors](./plans-and-billing.md#limit-errors) and send the person to the dashboard (Settings > Billing). An API token cannot change billing.
 
 For deeper debugging, every CLI command supports `-v` to print request/response details to stderr — `truto unified crm contacts -a "$ACCOUNT_ID" -v -o json` shows exactly what URL was called, what headers were attached, and what came back.

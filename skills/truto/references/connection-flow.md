@@ -1,6 +1,13 @@
 # Connection Flow
 
-This reference covers the end-to-end lifecycle of connecting an end-user's third-party account through Truto — what happens at each stage, which webhook events fire, and how to automate post-connection setup.
+Read this to connect a customer's app account (a connection, or integrated account) through Truto's Connect UI, to know when the account is ready, and to reconnect it when its credentials fail. It covers each stage, the webhook events, and post-connection automation.
+
+| You need to | Do this |
+|---|---|
+| Connect a new account | `POST /link-token` with `tenant_id`, then `authenticate(linkToken)` in the frontend |
+| Know the account is ready | Wait for the `integrated_account:active` webhook event |
+| Fix an expired or revoked account | `POST /link-token` with `integrated_account_id` (reconnect), never a new account |
+| Connect many accounts | Connections are free; Free allows up to 25 (see [Plans and Billing](./plans-and-billing.md)) |
 
 ## Overview
 
@@ -12,6 +19,10 @@ The connection flow has four stages:
 4. **Your backend** receives a webhook when the account is active and ready
 
 The link token carries a `tenant_id`. If a [tenant](./core-resources.md#tenants) with that ID doesn't already exist in the environment, Truto auto-materialises one when the integrated account is created after a successful connection (as long as the ID has no control characters, no leading or trailing whitespace, is not `.` or `..`, and is at most 255 characters). Minting the link token alone does not create the tenant. You can pre-create the tenant with `POST /tenant` if you want `metadata` (tier, region, plan) attached before the customer connects.
+
+Truto signs in to the customer's app for you (OAuth 2.0, OAuth 2.0 client credentials, API keys, JWT, OAuth 1.0, AWS STS), on Truto's OAuth apps or your own. Tokens refresh 1 to 3 minutes before expiry. If credentials become invalid, Truto sends `integrated_account:authentication_error`: reconnect the account.
+
+Limits that can stop a connection (checked when the end user finishes connecting and on `POST /integrated-account`, never at `POST /link-token`): Free allows up to 25 active connections (`402 free_plan_connection_limit`, after a 7-day grace); 14 days unpaid pauses new connections (`402 billing_restricted`; existing ones keep working). Connecting itself never counts as an API call. Until the team is verified (a card in Settings > Billing), the connect screen shows "Truto has not verified <team>" ([Verify your team](./plans-and-billing.md#verify-your-team)).
 
 For the frontend SDK reference (display modes, options, error handling, RapidForm, file pickers), see the **Truto Link SDK** skill.
 
@@ -52,7 +63,7 @@ If a post-connect form is configured, Truto sends an `integrated_account:post_co
 | `integrated_account:post_connect_form_submitted` | User submitted the RapidForm |
 | `integrated_account:updated` | Existing account updated (also fires on reconnect instead of `:created`) |
 | `integrated_account:reactivated` | A previously failed account moved back to `active` |
-| `integrated_account:authentication_error` | Credentials became invalid (expired/revoked) |
+| `integrated_account:authentication_error` | Credentials became invalid (expired/revoked). Reconnect the account |
 | `integrated_account:deleted` | Account was deleted |
 
 ## Webhook Payload Shape
@@ -72,7 +83,6 @@ All `integrated_account:*` events deliver a payload with this shape (credentials
     "environment_id": "9c2e...",
     "environment_integration_id": "ee11...",
     "status": "active",
-    "is_sandbox": false,
     "authentication_method": "oauth2",
     "region": "wnam",
     "context": {
@@ -149,6 +159,9 @@ Detect failed accounts and prompt the user to reconnect. Common signals:
 1. **API call failures** — Unified/proxy API calls return authentication errors (401/403). Your application should catch these and surface a "reconnect" action to the user.
 2. **Account status change** — The integrated account's `status` field changes from `active` to an error state. You can check this via `GET /integrated-account/:id`.
 3. **Sync job failures** — Sync job runs fail with credential errors. Listen for `sync_job_run:failed` webhook events.
+4. **`integrated_account:authentication_error` webhook event** — the push signal. Prefer it to polling.
+
+Do not treat a `429` or a plan-limit `402` as a credential failure: those need a wait or a plan change, not a reconnect. If the account has `is_blocked: true` (calls return `503`), Truto blocked it: contact support@truto.one; a reconnect will not clear it.
 
 ### How to Reconnect
 
@@ -216,6 +229,8 @@ app.post("/api/truto/link-token", async (req, res) => {
     body: JSON.stringify(body),
   });
 
+  if (!response.ok) return res.status(response.status).json(await response.json());
+
   const { link_token } = await response.json();
   res.json({ linkToken: link_token });
 });
@@ -231,4 +246,4 @@ You can use Truto **Workflows** to automatically trigger actions when an account
 
 Workflows are event-driven automations configured in the Truto dashboard or API. They can listen for `integrated_account:active` and run a series of steps (create sync job runs, send notifications, etc.) without any code changes in your application.
 
-See [Additional Resources](./additional-resources.md) for workflow API details, or use the Truto CLI to set up workflows: `truto workflows create`.
+See [Workflows](./workflows.md) for the workflow API, or use the Truto CLI: `truto workflows create`. Each successful request that a workflow-started sync run sends to the app is an API call. Plans can cap daily workflow and sync runs (`429 plan_daily_limit`, `429 plan_concurrent_sync_runs`): see [Limit errors](./plans-and-billing.md#limit-errors).

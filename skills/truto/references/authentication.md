@@ -1,6 +1,8 @@
 # Authentication
 
-Truto supports four authentication types. Each serves a different purpose and has different access levels.
+Truto has four token types for calling Truto itself. Each serves a different purpose and has different access levels. (How Truto signs in to each customer's app is a separate topic: see [Auth types for apps](#auth-types-for-apps) at the end.)
+
+To get your first API token, see [Getting Started](./getting-started.md#prerequisites): sign up at https://app.truto.one/signup, then run `truto login` or create a token in the dashboard.
 
 | Token Type | Purpose | Scope | Typical User |
 |------------|---------|-------|--------------|
@@ -16,6 +18,10 @@ Truto supports four authentication types. Each serves a different purpose and ha
 API tokens provide programmatic access to the Truto API. Each token is scoped to a single **environment**.
 
 **API tokens must only be used on the backend.** Never expose them to browsers or client-side code.
+
+Rate limits (each a `429` with `Retry-After`): 100 requests per 1 s and 500 per 10 s per API token; 50 per 10 s per integrated account on data calls; 2,000 per 10 s per source IP. Dashboard sessions get 500 per 10 s. `POST /link-token` is exempt from the per-token limit. See [Rate limits](./plans-and-billing.md#rate-limits).
+
+Billing endpoints (`/billing/*`) refuse API tokens with `403`. They need a team admin with a dashboard session. Plan gates show up as `402` or `429` with a `truto_error_code` ([Limit errors](./plans-and-billing.md#limit-errors)).
 
 ### Usage
 
@@ -39,6 +45,7 @@ When using an API token, `environment_id` is automatically set to the token's en
 API tokens **cannot**:
 - Create new API tokens (requires session authentication via the dashboard)
 - Delete API tokens (requires session authentication via the dashboard)
+- Read or change billing (`/billing/*` answers `403`)
 
 ### Endpoints
 
@@ -68,7 +75,7 @@ API tokens **cannot**:
 | `created_at` | datetime | Creation timestamp |
 | `updated_at` | datetime | Last update timestamp |
 
-> The raw token secret is only returned once — when the token is first created in the dashboard. It cannot be retrieved later.
+> The raw token secret is only returned once — when the token is first created in the dashboard. It cannot be retrieved later. Set `expires_at` for short-lived tokens (CI, agents). An agent that cannot ask a person for a token can use `truto login` or agent registration ([auth.md](https://truto.one/auth.md)); both give one token for one environment.
 
 #### Response
 
@@ -98,7 +105,7 @@ API tokens **cannot**:
 
 ## Link Tokens
 
-Link tokens are short-lived, single-use tokens that launch the Truto Link connection UI for your end-users. They expire after **7 days** if unused.
+Link tokens are short-lived, single-use tokens that launch the Truto Link connection UI for your end-users. They expire after **7 days** if unused. `POST /link-token` with `integrated_account_id` can be refused with `400 app_credentials_not_configured` (see [Connection Flow](./connection-flow.md#when-the-mint-is-refused)). Connection limits (`402 free_plan_connection_limit`, `402 billing_restricted`, `400 truto_app_connection_limit`) are checked when the end user completes the connection, not at mint. Pass any error to whoever runs the environment.
 
 Link tokens are created on your backend and passed to the frontend to open the connection flow. They cannot be listed or retrieved after creation.
 
@@ -155,6 +162,8 @@ Use these fields when reconnecting an existing account whose credentials have ex
 | `truto_static_gate_id` | uuid | No | — | Route through a static IP egress proxy. Once connected, the integrated account will also use this static gate for all subsequent unified, proxy, and custom API calls. |
 
 > **New account vs reconnect:** The API picks the flow from the fields you send: `tenant_id` (and `environment_id`) makes a new connection, and `integrated_account_id` makes a reconnect. Send the fields of one flow only. A request with `integrated_account_id` together with both `tenant_id` and `environment_id` is refused with `400`. Without `environment_id`, `integrated_account_id` wins: the request is a reconnect and `tenant_id` is ignored.
+
+The connect screen shows "Truto has not verified <team>" until a team admin adds a card in Settings > Billing ([Verify your team](./plans-and-billing.md#verify-your-team)).
 
 ### Link Token Lifecycle
 
@@ -236,4 +245,10 @@ const { integrated_account_token } = await response.json();
 
 ## MCP Tokens
 
-MCP tokens authenticate access to Truto's MCP server, scoped to a single integrated account with optional tool filters. See [MCP Tokens](./mcp-tokens.md) for endpoints, creation, configuration, and the comparison with API tokens.
+MCP tokens authenticate access to Truto's MCP server, scoped to a single integrated account with optional tool filters (method and tag) and an expiry. Give an AI agent an MCP token, not an API token: the agent then reaches only that one customer account. MCP servers are on every plan, and each request a tool call sends that the app answers with a 2xx is one API call. See [MCP Tokens](./mcp-tokens.md) for endpoints, creation, configuration, and the comparison with API tokens.
+
+---
+
+## Auth types for apps
+
+Truto signs in to each customer's app for you: OAuth 2.0, OAuth 2.0 client credentials, API keys, JWT, OAuth 1.0 and AWS STS, on Truto's OAuth apps or your own. Tokens refresh 1 to 3 minutes before expiry, one refresh per account under a lock. Credentials are AES-256 encrypted, or kept in your own key store (Pro). Truto's managed Google, Microsoft and QuickBooks apps have their own pricing and free-call caps: see [Truto's own OAuth apps](./plans-and-billing.md#trutos-own-managed-oauth-apps). Your own OAuth app is on every plan; a custom OAuth redirect domain needs Pro.

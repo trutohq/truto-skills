@@ -1,8 +1,25 @@
 # Sync Jobs
 
-A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Qdrant / MongoDB, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
+Use a sync job when you need a customer's data copied out of their app on a schedule or on demand: to your webhook, to a datastore you own (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) or to a SuperQuery table. Truto is pass-through by default and keeps no copy of customer records, so a sync job is how you opt in to moving data. It pulls from one or more connected accounts (integrated accounts), through the same unified and Proxy APIs you call yourself, and handles pagination, retries, rate-limit back-off, large payloads and durable state. A sync job is defined once and executed many times. Each execution is a **sync job run**.
 
-> **This reference covers V4 (`default_runtime_version: 4`) — the current runtime, and what every *new* sync job should use.** Older jobs may still run on V1–V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version` first — the config shape and available node types differ by version. To operate/debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
+> **This reference covers V4 (`default_runtime_version: 4`), the current runtime. Every new sync job must use it.** Older jobs may still run on V1 to V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version`: the config shape and node types differ by version. To operate or debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
+
+CLI: `truto sync-jobs`, `truto sync-job-runs`, `truto sync-job-triggers` (cron), `truto sync-job-run-states`, `truto sync-job-templates`.
+
+## Plan, limits and cost
+
+| Topic | What to know | If it fails |
+|---|---|---|
+| Plan | Sync jobs, runs, cron triggers and webhook destinations are on every plan, Free included. Datastore destinations need the Pro add-on ([Datastores](./datastores.md)); the 30-day trial counts. | `402` `add_on_required` on `POST /datastore`: turn Pro on in Settings > Billing, or send to a webhook destination. |
+| What counts as a call | Each request the sync sends to the customer's app that the app answers with `2xx` is one API call. A sync that lists 40 pages of contacts is 40 calls. A `loop_on` over 1,000 parents that fetches one child each is 1,000 calls. Failed requests and retries that fail are free. Writes to your webhook or datastore are not API calls. See [what counts](./plans-and-billing.md#what-counts-as-a-call). | Estimate calls before a big first sync. |
+| Free plan | 25,000 calls a month ([Plans and Billing](./plans-and-billing.md)). One big first sync can use all of it. Warn the person first. | `429` `free_plan_call_limit`: add a card in Settings > Billing (a team admin; an API token cannot), or wait for `resets_at`. |
+| Truto's Google or QuickBooks app | Weighted calls (Google) or reads (QuickBooks) are priced higher than normal calls. Free teams get 2,500 each in the first 30 days. | `429` `truto_app_call_limit`: add a card, or connect with your own OAuth app. |
+| Daily and concurrent caps | Some plans cap sync runs per UTC day and runs at the same time. | `429` `plan_daily_limit`: wait for `resets_at`, or email support@truto.one. `429` `plan_concurrent_sync_runs`: wait for running syncs to finish. A scheduled run that hits a cap is skipped, not retried; the schedule fires again next time. |
+| Same-key overlap | A second run with the same `mutex_key` while one is active. | `400` `sync_job_run_not_completed`. Not a plan limit. Wait or stop the first run. |
+| Provider rate limits | The app's own limit. The run goes to `rate_limited`, backs off and resumes on its own. | Do nothing. Do not restart it. |
+| Spend limit | A hard stop set by the team. | `429` `spend_limit_reached`: raise it in Settings > Billing. |
+
+Full list of limit errors: [Plans and Billing](./plans-and-billing.md#limit-errors).
 
 ---
 
@@ -10,12 +27,14 @@ A **sync job** is a declarative pipeline that pulls data from one or more integr
 
 | Use case | Use a sync job? | Notes |
 |----------|-----------------|-------|
-| One-off API call from your backend | No | Just call `/unified/...` or `/proxy/...` directly |
-| Streaming many records to your webhook / warehouse on a schedule | **Yes** | Sync jobs handle pagination, retries, large payloads, and durable state |
-| Incremental sync (only fetch what changed since last run) | **Yes** | Use `state_key` + `get_state` / `update_state` |
-| Fetching a deeply nested resource (e.g. all messages in all channels) | **Yes** | Use `loop_on` + dependency edges |
-| Fanning out the same data to multiple destinations (webhook + S3) | **Yes** | Multiple `destination` nodes with shared `resources_to_persist` |
-| Heavy data transformation (parquet, embeddings, joins) | **Yes** | `transform` nodes run JSONata with rich helpers |
+| One-off API call from your backend | No | Call `/unified/...` or `/proxy/...` directly |
+| React to a change as it happens | No | Use an inbound webhook and `record:*` events ([Webhooks & Notifications](./webhooks-and-notifications.md)) |
+| Start a sync when a customer connects | Yes, with a workflow | `integrated_account:active` trigger ([Workflows](./workflows.md)) |
+| Stream many records to your webhook or warehouse on a schedule | **Yes** | Handles pagination, retries, large payloads, durable state |
+| Incremental sync (only what changed since the last run) | **Yes** | `state_key` with `get_state` / `update_state` |
+| A deeply nested resource (all messages in all channels) | **Yes** | `loop_on` and dependency edges |
+| Fan the same data out to several destinations (webhook and S3) | **Yes** | Several `destination` nodes with shared `resources_to_persist` |
+| Heavy transformation (parquet, embeddings, joins) | **Yes** | `transform` nodes run JSONata with rich helpers |
 
 ---
 
@@ -58,7 +77,7 @@ curl -X POST https://api.truto.one/sync-job \
 | `default_runtime_version` | number | No | **Set to `4` explicitly.** If you omit it, `POST /sync-job` stamps a legacy default (currently `3`; the create schema's own default is `2`) — so a job created without this field will **not** be V4. Always set it. |
 | `args_schema` | object | No | JSON-Schema-like definition of `args` (see [Args Schema](#args-schema)) |
 | `args_validation` | string | No | JSONata expression evaluated against `args` to gate the run (see [Args Validation](#args-validation)) |
-| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs with the same `mutex_key` cannot execute concurrently |
+| `mutex_key` | string \| null | No | Placeholder-templated key. Two runs of the same sync job with the same `mutex_key` cannot execute concurrently |
 | `state_key` | string \| null | No | Placeholder-templated key. Namespaces the persistent state used by `get_state` / `update_state` / `delete_state` |
 | `resources` | array | No | The pipeline DAG (see [Designing the Resource Graph](#designing-the-resource-graph)) |
 
@@ -108,7 +127,7 @@ Every node has these common fields:
 V4 has **two** ways to compute values, and they behave differently:
 
 - **`{{...}}` placeholders** ([@truto/replace-placeholders](https://www.npmjs.com/package/@truto/replace-placeholders)) — used in node fields like `resource.id`, `query.*`, `body.*`, `integrated_account_id`, `config.id`, `config.config.*`. They support type casts (`{{x:int}}`, `{{x:bool}}`, `{{x:json}}`, `{{x:str}}`, `{{x:any}}`), fallbacks (`{{a|b}}`), defaults (`{{a?:default}}`), and ignoring missing values (`{{x:undefined}}`).
-- **JSONata expressions** — used in `transform.config.expression`, `add_context.config.expression`, `update_state.config.value_expression`, `args_validation`, `run_if`, and any field documented as "JSONata". Supports the full [JSONata](https://jsonata.org) language plus Truto's [`@truto/truto-jsonata`](https://www.npmjs.com/package/@truto/truto-jsonata) extensions (`$sortNodes`, `$teeStream`, `$jsonToParquet`, `$parseDocument`, `$generateEmbeddings*`, `$recursiveCharacterTextSplitter`, `$dtFromIso`, `$firstNonEmpty`, etc.).
+- **JSONata expressions** — used in `transform.config.expression`, `add_context.config.expression`, `update_state.config.value_expression`, `args_validation`, `run_if`, and any field documented as "JSONata". Supports the full [JSONata](https://jsonata.org) language plus the extensions in [Truto JSONata 2.1.1](https://github.com/trutohq/truto-jsonata/blob/c19001edcf334ff684256198b7131e6400e1ae50/README.md#custom-functions) (the version Truto runs), such as `$sortNodes`, `$teeStream`, `$jsonToParquet`, `$parseDocument`, `$generateEmbeddings*`, `$recursiveCharacterTextSplitter`, `$dtFromIso`, `$firstNonEmpty`.
 
 You can also pass a JSONata expression directly to `request.query` by giving it as a **string** (instead of an object). The string is evaluated with the full context.
 
@@ -156,7 +175,7 @@ When the runtime evaluates a placeholder or expression for a node, the following
 | `id` | string | No | For `get`/`update`/`delete` methods, the record id. Often templated from a parent loop: `"{{drive_items.id}}"` |
 | `query` | object \| string | No | Query parameters passed to the API. Strings are evaluated as JSONata; objects have each value evaluated as a placeholder |
 | `body` | object \| string | No | Request body for `create`/`update`. Same rules as `query` |
-| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop-on-parent-records)) |
+| `loop_on` | string | No | A path into the upstream context. The request is executed **once per element** in the resolved array (see [Looping](#pattern-loop_on-parent-records)) |
 | `recurse` | object | No | Re-runs the request as long as `recurse.if` is truthy, merging `recurse.config` (typically `query` updates) into the next call. Used for hierarchical fetches (page tree, folder tree) |
 | `delete_tracking` | `"hard"` \| `"soft"` | No | When syncing to SuperQuery or a datastore, mark records that disappeared from the source as deleted (`soft`) or remove them (`hard`). Only valid for unified-API resources |
 | `delete_tracking_query` | object | No | Restricts which existing rows participate in delete tracking |
@@ -197,13 +216,13 @@ The object returned by the JSONata expression is merged into the downstream cont
 
 `add_context` is the canonical way to "carry forward" parent data when you `loop_on` children. Without it, the inner request loses access to the parent.
 
-#### `spool` — wait until all batches arrive
+#### `spool` — collect a page tree, or a whole list
 
 ```json
 { "name": "all-page-content", "type": "spool", "depends_on": "remove-remote-data" }
 ```
 
-A `spool` node has no config. It is a **barrier**: it accumulates every batch produced by the upstream node (across all pages, recursion, and loop iterations) and emits a single combined batch downstream. Use this when a downstream `transform` needs to see *all* records at once — for example, to concatenate a whole Notion page tree:
+On runtime version 4, a `spool` collects one page of its parent together with every page that page's `recurse` produced, and passes them on together. The parent's next page, and each `loop_on` iteration, is spooled separately, so the nodes below the spool run once per page. Only `transform` and `spool` nodes directly below a spool run: put a `transform` between the spool and an `add_context` or `request`. Use it when a downstream `transform` needs a whole page tree at once — for example, to concatenate a Notion page and its nested blocks:
 
 ```json
 {
@@ -216,7 +235,18 @@ A `spool` node has no config. It is a **barrier**: it accumulates every batch pr
 }
 ```
 
-> Spooling holds records in Durable Object storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
+Set `"wait_for_all_pages": true` to wait for every page of the list that feeds the spool — its next pages and its `recurse` pages — and pass all their records on once, after the last page (an empty last page included). Use it to build a map from one paginated list before you work through another; see [Pattern: build a map from a whole list](#pattern-build-a-map-from-a-whole-list). With the flag:
+
+- **One list.** Each `loop_on` value, and each record of a parent node that queues the request, is a list of its own, and the nodes below run once per list. The spool needs a `request` above it, with only `transform` and `spool` nodes between; a job without one is refused.
+- **A list with no records** passes on an empty list: the nodes below run once, with no records.
+- **Order.** The records come grouped by page, not always in the order they were fetched.
+- **Context.** An `add_context` beside the spool, on a `transform` between the list and the spool, sets context for that page only: it doesn't reach the nodes below the spool. Build the map below the spool.
+- **A spool without the flag** between the list and this one passes each page straight on.
+- **Interruptions.** If the run is interrupted while the spool passes on, it passes on again; the requests below are still queued once, but webhook and datastore sends below it can go out again.
+- **Failures fail the run.** A lost page of that list (a provider error other than a `429`, or an error in a `transform` between the list and the spool), or an error in a `transform`, `add_context` or `spool` below it while it passes on, fails the run, so an `update_state` on the `complete` event doesn't move the watermark. A failed destination below it is logged, as any destination is. A failed page of a list further down, such as the one the map is used for, is a `record_error`, as before.
+- **Size.** At most 2,000,000 bytes of JSON passes on; a bigger list, or a single page over that, fails the run with a `413`. Keep only the fields you need with a `transform` before the spool, and keep a map put in context small: it is copied into every request queued below it.
+
+> Spooling holds every spooled record in the run's storage. Don't spool millions of records — favor batch-by-batch streaming with `destination.loop_on` instead.
 
 #### `get_state` / `update_state` / `delete_state` — persistent run state
 
@@ -297,6 +327,8 @@ The webhook receives a payload of `{ resource, records, meta, retryAfter? }`. Re
 
 ##### Datastore destination
 
+Needs the Pro add-on to create the datastore ([Datastores](./datastores.md)). Without Pro, use a webhook destination.
+
 ```json
 {
   "name": "s3-zendesk-users-parquet",
@@ -320,7 +352,7 @@ The webhook receives a payload of `{ resource, records, meta, retryAfter? }`. Re
 
 | Field | Description |
 |-------|-------------|
-| `method` | The datastore method to call. For S3/GCS: `uploadObject`. For Qdrant: `upsertPoints`. For MongoDB: `insertMany`, `update`, `deleteMany`. The exact set depends on the datastore type |
+| `method` | The datastore method to call. For S3/GCS/Azure Blob Storage: `uploadObject`. For Postgres: `insertRows`, `upsertRows`, `deleteRows`. For BigQuery and Snowflake: `insertRows`. For Pinecone: `upsert`, `upsertDocuments`. The exact set depends on the datastore type |
 | `config.id` | Datastore id (created via `/datastore`) |
 | `config.config` | Method-specific arguments. Each value is placeholder-templated against the destination context (`args`, `payload`, all `add_context` keys, the integrated-account context fields) |
 
@@ -497,7 +529,7 @@ Each iteration runs once per record produced by the previous iteration that sati
 
 ### Pattern: spool then aggregate
 
-When a downstream transform needs the full set (not per-batch), use `spool` as a barrier:
+When a downstream transform needs a page and everything its `recurse` produced at once, use `spool`:
 
 ```json
 [
@@ -509,6 +541,28 @@ When a downstream transform needs the full set (not per-batch), use `spool` as a
     "config": { "expression": "$reduce($sortNodes(resources.`knowledge-base`.`page-content`, 'id', 'parent.id'), function($acc, $v) { $acc & $v.body.content }, '')" } }
 ]
 ```
+
+### Pattern: build a map from a whole list
+
+To look up records of one paginated list while you work through another, such as each ticket's assignee, wait for the whole first list with `wait_for_all_pages`, build the map in a `transform`, and put it in context:
+
+```json
+[
+  { "type": "request", "name": "list-users", "resource": "ticketing/users", "method": "list", "integrated_account_id": "{{args.integrated_account_id}}" },
+  { "type": "transform", "name": "stamp-users", "depends_on": "list-users",
+    "config": { "expression": "resources.ticketing.users.{ \"id\": $string(id), \"email\": emails[0].email }" } },
+  { "type": "spool", "name": "all-users", "depends_on": "stamp-users", "wait_for_all_pages": true },
+  { "type": "transform", "name": "users-index", "depends_on": "all-users",
+    "config": { "expression": "[{ \"email_by_id\": $merge(resources.ticketing.users.{ id: email }) }]" } },
+  { "type": "add_context", "name": "add-users", "depends_on": "users-index",
+    "config": { "expression": "{ \"email_by_id\": resources.ticketing.users.email_by_id }" } },
+  { "type": "request", "name": "list-tickets", "resource": "ticketing/tickets", "method": "list", "depends_on": "users-index", "integrated_account_id": "{{args.integrated_account_id}}" },
+  { "type": "transform", "name": "stamp-tickets", "depends_on": "list-tickets",
+    "config": { "expression": "resources.ticketing.tickets.{ \"id\": id, \"assignee_email\": $lookup($$.email_by_id, $string(assignees[0].id)) }" } }
+]
+```
+
+`users-index` returns one record, so `list-tickets` is queued once, after the last page of users, with every user in `email_by_id`. Without the flag it would be queued once per page of users, each time with only that page's users.
 
 ### Pattern: multi-destination fanout with conditional branches
 
@@ -620,9 +674,21 @@ curl -X POST https://api.truto.one/sync-job-run \
 | `failed` | Failed with errors |
 | `stopped` | Manually stopped |
 
+### Debug a run
+
+| Symptom | Command | Next action |
+|---|---|---|
+| Run is `failed` | `truto logs --log-type rapid_bridge --sync-job-run-id <run_id> -o json` | Read `logs` on the failing node and the provider status |
+| Run is `rate_limited` | none | Wait. It resumes on its own |
+| Run `completed` with `num_records` 0 | `GET /sync-job-run-state?state_key=<key>` | A stale cursor can skip everything: `DELETE` the cursor and run again |
+| Provider returned errors per request | `truto logs --log-type unified_proxy_api --integrated-account-id <id> -o json` | Fix the query, scope or auth; reconnect the account if it needs reauthentication |
+| `POST /sync-job-run` returned `429` or `402` | Read `truto_error_code` | See [Plan, limits and cost](#plan-limits-and-cost) |
+
+Log retention depends on the plan ([Files & Logs](./files-and-logs.md#plan-and-limits)).
+
 ### Webhook Events
 
-Sync job runs emit webhook events:
+Sync job runs emit webhook events (subscribe with [Webhooks](./webhooks-and-notifications.md); these `sync_job_run:*` events count as 1 API call each when delivered, except `record` and `record_error`):
 - `sync_job_run:created` — When a run is created
 - `sync_job_run:started` — When a run starts executing
 - `sync_job_run:updated` — When a caller changes a run's `meta`, `error_handling`, `delay_between_requests_ms` or `resource_stats` (`PATCH /sync-job-run/:id`); status changes have their own events (`started`, `rate_limited`, `completed`, `failed`, and `deleted` for a stop through `DELETE`; a stop through `PATCH` with `status: "stopped"` sends `updated`)
@@ -635,7 +701,7 @@ Sync job runs emit webhook events:
 
 ## Sync Job Cron Triggers
 
-Cron triggers schedule automatic execution on a recurring basis. Always pair them with `mutex_key` on the sync job to prevent overlapping runs.
+Cron triggers schedule automatic execution on a recurring basis. Always pair them with `mutex_key` on the sync job to prevent overlapping runs. CLI: `truto sync-job-triggers`. Every scheduled run makes real API calls to the customer's app, so a short interval multiplies calls: on Free (25,000 calls a month), a sync that costs 500 calls every 15 minutes uses the whole month's calls in about half a day (500 x 96 runs = 48,000 calls a day). Pick the longest interval that meets your need. A run skipped by a plan cap or call limit is not retried; the schedule fires again at its next time.
 
 ### Endpoints
 

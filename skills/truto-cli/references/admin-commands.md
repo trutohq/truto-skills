@@ -2,6 +2,8 @@
 
 All admin commands follow the pattern `truto <resource> <operation> [args] [options]`. Most support the standard CRUD operations: `list`, `get`, `create`, `update`, `delete`.
 
+Admin commands call Truto's own API, not the customer's app, so they are not billed API calls. They are rate limited: 100 requests/1 s and 500/10 s per API token. On a 429, wait `Retry-After` seconds. Plan gates are noted per resource below; plans and limit errors are in [Plans and Billing](../../truto/references/plans-and-billing.md). A 402 `add_on_required` means the resource needs the Pro add-on: tell the person, do not retry.
+
 ## Shared CRUD Flags
 
 These flags are available across all resource commands:
@@ -23,7 +25,7 @@ These flags are available across all resource commands:
 
 ### Integrations (`truto integrations`)
 
-Integration definitions — third-party app connectors. **Full CRUD.**
+Integration definitions: the connectors (1,500+ in the catalog). Create one only when the app is missing from the catalog. To build one from API docs, use `truto integrations build` (free on every plan; see the **truto-integrations-build** skill). To request one, Truto builds it in 48 hours. **Full CRUD.**
 
 ```bash
 truto integrations list
@@ -41,7 +43,7 @@ truto integrations delete <id>
 
 **Create fields:** `name` (required), `config` (JSON, required), `category`
 
-**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. A CLI release that includes trutohq/truto#2434 refuses a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
+**Update fields:** `category`, `config` (JSON), `version` (required — optimistic locking; `--lock-version <version>`). Read the current version right before the update. CLI 1.0.45 and later refuse a body with no version (exit 1, nothing sent); an older CLI sends it and gets `400 Version mismatch`, as does a version that is not the live one. See [Updating an integration](../SKILL.md#updating-an-integration-version-publishing) for each error and the next step.
 
 `sharing` and `is_beta` need `--publish` (and the version, like any update): a body that would change either from its live value is refused (exit 1, nothing sent) unless `--publish` is given; sending back the value already live needs nothing. With several `--stdin` records (each sent to the same `<id>`), each is checked just before its own PATCH: a record refused after earlier ones were sent stops the run with exit 2 and names how many were sent.
 
@@ -77,14 +79,13 @@ For artifact-based integration/mapping work, optional prepared execution and exp
 
 ### Integrated Accounts (`truto accounts`)
 
-Live tenant connections to integrations. **Full CRUD.**
+Live customer connections to integrations (also called connections). **Full CRUD.** A connection is free; Free allows up to 25 active connections (402 `free_plan_connection_limit` above that, checked when the end user finishes connecting or on `POST /integrated-account`: delete one with `truto accounts delete <id>`, or the person adds a card). Customers normally connect through the Connect UI (`link-tokens`), not `accounts create`.
 
 > The CLI command is `accounts` for brevity. `integrated-accounts`, `integrated-account`, and `account` all work as aliases.
 
 ```bash
 truto accounts list
 truto accounts list --tenant-id <tid>
-truto accounts list --is-sandbox true
 truto accounts list --integration-name hubspot                       # filter by integration slug
 truto accounts list --status needs_reauth                            # filter by lifecycle status
 truto accounts list --integration-name front --status active         # combine filters
@@ -102,7 +103,6 @@ truto accounts delete <id>
 | Flag                              | API param              | Notes                                                                                                       |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `--tenant-id <tid>`               | `tenant_id`            | Filter by [tenant](../../truto/references/core-resources.md#tenants) id.                                       |
-| `--is-sandbox <bool>`             | `is_sandbox`           | `true` / `false`.                                                                                           |
 | `--integration-name <slug>`       | `integration.name`     | Integration slug, e.g. `hubspot`, `salesforce`, `front`. Also accepts the dotted form `--integration.name`. |
 | `--status <state>`                | `status`               | One of `active`, `connecting`, `post_install_error`, `validation_error`, `needs_reauth`.                    |
 | `--features-super-query <region>` | `features.super_query` | SuperQuery region: `apac` or `wnam`. Also accepts `--features.super_query`.                                 |
@@ -124,7 +124,7 @@ For broader `jq` shaping recipes (group-by, fall-back labels, manual pagination 
 # Quick summary — "what is this account?" in one call
 truto accounts identify <id> -o json
 # Returns: id, tenant_id, integration_name, integration_label, status,
-#          authentication_method, is_sandbox, created_at, plus connection
+#          authentication_method, created_at, plus connection
 #          hint fields (subdomain, domain, site_url, etc.) when present.
 
 # Compact get — only list-view columns
@@ -140,7 +140,7 @@ truto accounts refresh-credentials <id>
 truto accounts create-token <id>
 truto accounts create-token <id> -o json
 
-# List available tools/methods for an account (best discovery command for LLM agents)
+# List available tools/methods with full JSON Schemas for one account (use `truto capabilities` first)
 truto accounts tools <id>
 truto accounts tools <id> --methods list,get --tags contacts,deals
 ```
@@ -197,7 +197,7 @@ curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"tenant_id":"acme-corp"}'
 
-# Or delete a specific list of account UUIDs (max 99 per request due to D1 parameter limit)
+# Or delete a specific list of account UUIDs (max 99 per request)
 curl -X POST https://api.truto.one/integrated-account/bulk-delete \
   -H "Authorization: Bearer $TRUTO_API_TOKEN" -H 'Content-Type: application/json' \
   -d '{"ids":["79a39d69-e27e-49cb-b9a9-79f5eea7aa26","0c74a4ad-7b8e-4f3a-9c1d-2e4f5a6b7c8d"]}'
@@ -207,7 +207,7 @@ Exactly one of `tenant_id` or `ids` must be supplied. `tenant_id` deletes up to 
 
 ### Environments (`truto environments`)
 
-Isolated scopes within a team. **List, get, update only** (create/delete requires dashboard).
+Isolated scopes within a team (Free and Pay as you go: 3 environments, more on request with Pro, Enterprise: unlimited). **List, get, update only** (create/delete requires dashboard).
 
 ```bash
 truto environments list
@@ -279,7 +279,7 @@ For end-to-end workflows (when to override what, JSONata scope per surface, debu
 
 ### API Tokens (`truto api-tokens`)
 
-Environment-scoped Bearer credentials. **List and get only** (create/delete via dashboard).
+Environment-scoped Bearer credentials. **List and get only** (create/delete via dashboard). Each token is rate limited to 100 requests/1 s and 500/10 s.
 
 ```bash
 truto api-tokens list
@@ -295,7 +295,7 @@ truto api-tokens get <id>
 
 ### Sync Jobs (`truto sync-jobs`)
 
-Declarative data-sync pipeline definitions. **Full CRUD.**
+Declarative data-sync pipeline definitions. **Full CRUD.** Sync jobs work on every plan. Each request a run sends to the app that gets a 2xx is a billed API call, and every page counts, so a run over a large resource can use a lot of the 25,000 monthly Free calls. A plan can cap daily sync runs (429 `plan_daily_limit`: wait for the next UTC day) and concurrent runs (429 `plan_concurrent_sync_runs`: wait for running syncs to end). Writing synced data to your own datastore needs the Pro add-on.
 
 ```bash
 truto sync-jobs list
@@ -312,7 +312,7 @@ truto sync-jobs delete <id>
 
 ### Sync Job Runs (`truto sync-job-runs`)
 
-Pipeline execution records. **List, get, create, delete** (no update).
+Pipeline execution records. **List, get, create, delete** (no update). `create` starts a run and spends calls.
 
 ```bash
 truto sync-job-runs list --sync_job_id <id>
@@ -402,7 +402,7 @@ truto workflow-runs delete <id>
 
 ### Webhooks (`truto webhooks`)
 
-Outbound event delivery to your URLs. **Full CRUD.**
+Outbound event delivery to your URLs. **Full CRUD.** Record and unified webhook events are free. An event about Truto's own objects (accounts, sync runs) is one billed call when delivered. Inbound webhooks from apps are always accepted and never billed. A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`.
 
 ```bash
 truto webhooks list
@@ -453,7 +453,7 @@ For workflows that string these together (when to override at base vs. environme
 
 ### Unified Models (`truto unified-models`)
 
-Cross-integration resource schema definitions. **Full CRUD.**
+Your own unified model definitions (Pro add-on; without it, 402 `add_on_required`). The 29 pre-built unified APIs need no setup. **Full CRUD.**
 
 ```bash
 truto unified-models list
@@ -538,7 +538,7 @@ truto env-unified-model-mappings delete <id>
 
 ### MCP Tokens (`truto mcp-tokens`)
 
-Scoped to an integrated account. Unlike other resources, the account ID is a **positional argument**.
+Scoped to an integrated account. Unlike other resources, the account ID is a **positional argument**. Each token is one MCP server for that connected account, scoped by method and tag and with an optional expiry, usable from Claude, ChatGPT and Cursor. MCP works on every plan. Every tool call the agent makes is billed like a proxy call (one call per successful request to the app; Truto stores no data). Give the agent the narrowest scope: `"methods":["read"]` for read-only agents.
 
 ```bash
 truto mcp-tokens list <account-id>
@@ -555,18 +555,20 @@ truto mcp-tokens delete <account-id> <token-id> [-f]
 
 ### Datastores (`truto datastores`)
 
-External storage connections: S3, GCS, MongoDB, Qdrant, PostgreSQL. **Full CRUD.**
+External storage connections: S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone. Sync jobs write to them. Datastores need the Pro add-on (402 `add_on_required` without it). **Full CRUD.**
 
 ```bash
 truto datastores list
 truto datastores get <id>
 truto datastores create -b '{"label":"my-bucket","type":"s3","config":{...}}'
 truto datastores update <id> -b '{"label":"Renamed Store","config":{...}}'
-truto datastores test <id>    # test the connection
+truto datastores test <id>    # object stores only (see below)
 truto datastores delete <id>
 ```
 
 **Create fields:** `label` (required), `type` (required), `config` (JSON, required)
+
+`datastores test` calls `POST /datastore/:id/test/listObjects`, which only object stores have. For Postgres, BigQuery, Snowflake and Pinecone, call `POST /datastore/:id/test/testConnection` instead.
 
 ### Daemons (`truto daemons`)
 
@@ -623,7 +625,7 @@ truto daemon-job-triggers delete <id>
 
 ### Gates (`truto gates`)
 
-Static IP egress proxies for API calls. **Full CRUD.**
+Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). A gate is your own proxy host. Truto's own static IPs (on Pay as you go) are a separate thing: ask support@truto.one to add them.
 
 > CLI command is `gates`, not `static-gates`. API path is `static-gate`.
 
@@ -658,7 +660,7 @@ truto docs delete <id>
 
 ### Link Tokens (`truto link-tokens`)
 
-Short-lived tokens for Truto Link connect flows. **Create only.**
+Short-lived tokens for Truto Link connect flows (the Connect UI where customers link their accounts). **Create only.** `POST /link-token` is exempt from the per-token rate limit. Connection limits are not checked at mint; they show when the end user finishes connecting. Until the team is verified, end users see "Truto has not verified <team>" on the connect screen (a team admin adds a card in Settings > Billing).
 
 ```bash
 truto link-tokens create -b '{"tenant_id":"..."}'
@@ -679,7 +681,7 @@ truto users get <id>
 
 ### Team (`truto team`)
 
-View and update team settings. **Get and update only.**
+View and update team settings. **Get and update only.** `truto team get -o json` shows `is_verified`; `truto whoami -o json` shows `team_verified` (CLI 1.0.50+). An unverified team shows the "not verified" screen to end users and cannot remove Truto branding, even with Pro. Verify by adding a card in the dashboard (Settings > Billing), or ask support@truto.one. The CLI cannot add a card.
 
 ```bash
 truto team get

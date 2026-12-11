@@ -1,6 +1,6 @@
 # Error & Evidence Model
 
-The shared facts the surface playbooks ([P2](./debug-proxy-api.md), [P3](./debug-unified-api.md), [P4](./debug-sync-jobs.md), [P6](./diagnose-integrated-account.md)) lean on: how to read a Truto error, what the status codes mean, the rate-limit and retry rules, and how to pull the right logs with your meta-tools. This is the canonical error contract ported so it's reachable at runtime — the rest of your bundled docs don't carry it.
+Read this first when a call fails and you must name the cause. The surface playbooks ([P2](./debug-proxy-api.md), [P3](./debug-unified-api.md), [P4](./debug-sync-jobs.md), [P6](./diagnose-integrated-account.md)) lean on it. It covers: how to read a Truto error, what each status code means, the Truto rate limits, the plan-limit errors (`402` and `429` with a `truto_error_code`), the retry rules, what counts as a billed call, and how to pull the right logs with your meta-tools. It is the error contract in one place, so it is reachable at runtime.
 
 You don't need a special tool for any of this. **The error body is just the body of the failing `call_platform_api` response** — read it directly. Logs come from `GET /log`. When a filter key or param shape is uncertain, `describe_api_operation` the endpoint rather than guessing.
 
@@ -62,33 +62,75 @@ Unified API errors add a `truto_error_insight` block. Each key is independent �
 | `400` | Truto rejected the request before it left the edge. On unified, missing-required-field errors land here too — check `truto_error_insight`. | No | Fix the request |
 | `401` | **No `truto_is_remote_error`:** your token is missing/expired/wrong. **With `truto_is_remote_error: true`:** the provider rejected the connection's credentials — Truto flips the account to `needs_reauth`, sets `last_error`, fires `integrated_account:authentication_error`, and keeps returning 401 **until the end user reconnects**. | No | Remote 401 → [P6](./diagnose-integrated-account.md) |
 | `403` | Authenticated but not allowed. Check `truto_error_insight.forbidden_error.value.missing_scopes` — if non-empty it's an OAuth scope gap a reconnect-with-scopes fixes. | No | Missing scopes → [P6](./diagnose-integrated-account.md) |
+| `402` | A **plan gate**, not a bug: the plan needs a Pro add-on, or billing is restricted. Read `truto_error_code` in [Plan-limit errors](#plan-limit-errors). | Never | Tell the person the fix (Pro, or a card in Settings > Billing); do not retry |
 | `404` | The resource doesn't exist, **or** the account/environment isn't visible to your token. | No | Check casing / target / token scope |
-| `405` | Method not allowed on that route. **Sandbox accounts return 405 on `POST`/`PATCH`/`DELETE` — they're read-only.** | No | Use a non-sandbox account to write |
+| `405` | Method not allowed on that route. | No | Use a method the route accepts |
 | `409` | On unified/proxy: the provider rejected a create/update on a uniqueness constraint (`truto_is_remote_error: true`; check `raw_response` for the field). Admin routes (tenants, link tokens) also return Truto-side 409s. | No | Resolve the conflict in the request |
 | `422` | Payload well-formed but the provider's own validation rejected it. | No | Fix per `raw_response` |
-| `429` | Rate limited — see below. | **Yes**, after `Retry-After` | Back off |
+| `429` | Rate limited, or a plan limit. Check `truto_error_code` first: no code is a rate limit ([Rate limits](#rate-limits)); a code is a plan limit ([Plan-limit errors](#plan-limit-errors)). | Rate limit, `plan_api_rate_limit`, `plan_concurrent_sync_runs`: **yes**, after `Retry-After`. `plan_daily_limit`, `free_plan_call_limit`, `spend_limit_reached`: only after `resets_at` or a fix. `truto_app_call_limit`: never resets | Back off, or fix the plan limit |
 | `500` | Truto failed to process the request. | **Yes**, backoff | If it persists, capture the response, escalate |
 | `502` / `504` | Truto reached the provider but got no clean response. | **Yes** | Safe to retry |
-| `503` | The integrated account has been **blocked**. | No | Contact `support@truto.one` |
+| `503` | The integrated account has been **blocked** (contact `support@truto.one`), or, with `truto_error_code: free_plan_limits_unavailable`, Truto cannot read a Free team's limits right now. | Blocked: no. `free_plan_limits_unavailable`: **yes**, after 60 s | Blocked: contact support. Otherwise retry after `Retry-After` |
 
 A `5xx` **with** `truto_is_remote_error: true` is the provider failing, not Truto — treat it like any flaky upstream (exponential backoff, capped attempts).
 
 ## Rate limits
 
-Each Truto tier returns `429` with its own `Retry-After`.
+Each Truto limit returns `429` with a `Retry-After` header. Only the team-wide limit changes by plan. Full list: https://truto.one/docs/api-reference/overview/rate-limits/
 
 | Scope | Limit | Keyed on | `Retry-After` |
 | --- | --- | --- | --- |
 | Per API token (burst) | **100 requests / 1s** | The bearer token | `1` |
 | Per API token | **500 requests / 10s** | The bearer token | `10` |
+| Per dashboard session | **500 requests / 10s** | The session | `10` |
 | Per integrated account | **50 requests / 10s** | The `integrated_account_id` query param (unified, proxy, and custom) | `10` |
+| Per source IP | **2,000 requests / 10s** | The caller IP | `10` |
+| Per team, on a plan (`plan_api_rate_limit`) | **250 requests / 10s on Free, 1,000 on Pay as you go** | The team | `10` |
 
-A provider-originated 429 instead carries `truto_is_remote_error: true` with the provider's own `Retry-After` in the forwarded headers (and, on unified routes, `truto_error_insight.rate_limit_error`). Honor whichever `Retry-After` is present.
+`POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits. The per-team limit on a plan answers `429 plan_api_rate_limit` (wait `Retry-After`, then retry). Apart from that one, the limits above have no `truto_error_code`; the other plan limits do.
+
+How to tell who sent a `429`:
+
+- **Truto's own:** no `truto_is_remote_error` (a `429` with no `truto_error_code` is a Truto rate limit). Wait the `Retry-After` and slow the caller. If the scope is one account, spread calls across accounts or batch them.
+- **The provider's:** `truto_is_remote_error: true`, with the provider's own `Retry-After` in the forwarded headers and, on unified routes, `truto_error_insight.rate_limit_error`. The provider's rate-limit state may come back in `ratelimit-limit`, `ratelimit-remaining` and `ratelimit-reset` when the integration reads them.
+- **"Overloaded":** a `429` with `Retry-After` of 30 to 90 seconds. Wait it out.
+
+Honor whichever `Retry-After` is present.
+
+## Plan-limit errors
+
+These errors come from the team's plan, not from the provider and not from a bad request. The body has `truto_error_code` and a message that states the fix. Plan facts, prices and the full table: [Plans and Billing](../../truto/references/plans-and-billing.md). Prices: https://truto.one/pricing
+
+| Status, `truto_error_code` | Meaning | What to do |
+| --- | --- | --- |
+| `429` `free_plan_call_limit` | The Free plan's 25,000 monthly calls are used (counted hourly, so a team can pass it for up to an hour). `resets_at` is the next UTC month. | Tell the person: add a card (Pay as you go), or wait for `resets_at`. Stop bulk work. |
+| `402` `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace. | Delete a connection, or add a card. |
+| `429` `truto_app_call_limit` / `400` `truto_app_connection_limit` | Free calls or connections on Truto's own Google or QuickBooks OAuth app are used. | Add a card, or use your own OAuth app. |
+| `402` `unified_add_on_required` | A catalog unified API after the 30-day trial, with no Pro. | Turn on Pro, or use the Proxy API for the same data. |
+| `402` `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain) without Pro. | Turn on Pro. |
+| `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. | Raise or remove it in Settings > Billing. |
+| `402` `truto_app_balance_empty` | A top-up failed and the balance is empty. Truto's Google and QuickBooks app calls stop; other calls keep running. | Update the card. |
+| `402` `billing_restricted` | 14 days unpaid. New connections pause; existing ones keep working. | Pay or update the card. |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. | Back off. |
+| `429` `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`). At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped, not retried. `resets_at` is the next 00:00 UTC. | Wait for `resets_at`, or ask `support@truto.one` to raise it. |
+| `429` `plan_concurrent_sync_runs` | Too many sync runs at once for the plan. `Retry-After: 60`. | Wait for running syncs to finish. |
+| `400` `plan_count_limit` | A create is over a plan `max_*` count (for example `max_sync_jobs`). `limit_key`, `limit` and `used` name it. It does not reset. | Delete one, or ask `support@truto.one` to raise it. |
+| `503` `free_plan_limits_unavailable` | Truto cannot check a Free team's limits now. | Retry after 60 s. |
+
+Billing is dashboard work for a team admin. You call as the person's dashboard session, so `/billing/*` is reachable. Never call a `/billing/*` write (add-ons such as Pro, spend limit, top-up, portal sessions): it moves money, and the approval card shows only the method and path. Instead give the person the link https://app.truto.one/settings/billing and the exact steps from [Billing steps](../../truto/references/plans-and-billing.md#billing-steps-to-give-the-person) (for example: Add card; Add-ons > Pro; Spend limit > Save limit). A team admin's `GET /billing/summary` and `GET /billing/usage` are safe reads when you diagnose. An API token gets `403` on every `/billing/*` route. Do not try to work around a plan limit with a retry loop or a second token: calls are counted per team.
+
+### What counts as a call
+
+- A call is one request Truto sends to an app for you that the app answers with a 2xx. Do not loop a failing call: fix the cause first.
+- A unified call, an MCP tool call or a sync run that sends 3 requests is 3 calls. Each successful page counts.
+- A webhook event about Truto's own objects (accounts, sync runs) is 1 call when delivered. Record and unified webhook events are free.
+- Token refreshes, connecting an account, inbound webhooks and requests Truto refuses before sending never count.
+- Truto's own Google OAuth app uses weighted calls (most weigh 1, some weigh 2). QuickBooks reads on Truto's app are priced higher. On your own OAuth app, every call is a normal call.
 
 ## Retry rule
 
-- **Retry:** `429` (after `Retry-After`), `502`, `504`, `503` only if you didn't trigger it via a blocked account, and any `5xx` that does **not** carry `truto_is_remote_error`.
-- **Don't retry — fix first:** `400`, `401`, `403`, `404`, `409`, `422`. Retrying these just repeats the failure; fix the request, the token, or the connection.
+- **Retry:** a rate-limit `429` (no `truto_error_code`, or `plan_api_rate_limit` / `plan_concurrent_sync_runs`) after `Retry-After`, `502`, `504`, `503` only if you didn't trigger it via a blocked account (or it is `free_plan_limits_unavailable`, after 60 s), and any `5xx` that does **not** carry `truto_is_remote_error`. Back off with a cap on attempts.
+- **Don't retry — fix first:** `400`, `401`, any `402` (never retried), `403`, `404`, `409`, `422`, and `free_plan_call_limit` and `spend_limit_reached` `429`s before `resets_at`, `truto_app_call_limit` (it never resets: add a card or use your own OAuth app), and `plan_daily_limit` before `resets_at` (00:00 UTC). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. Retrying these just repeats the failure; fix the request, the token, the connection, or the plan.
 
 ---
 
