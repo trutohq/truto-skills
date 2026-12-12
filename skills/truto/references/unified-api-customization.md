@@ -29,13 +29,13 @@ This reference covers the full lifecycle: the mental model, the discovery comman
 
 ## The mental model — three layers
 
-When the unified API receives a call, it composes the mapping from up to three layers, deep-merged in priority order (later wins):
+When the unified API receives a call, it combines up to three layers. The first two merge as config; the third merges as results:
 
 ```
 unified_model_resource_method.config       (base — defined per-integration per-method)
-  ↓ merged with
+  ↓ config deep-merged with (a mapping field you set replaces the base field)
 environment_unified_model_resource_method.config   (your environment's override)
-  ↓ merged with
+  ↓ results merged with (both expressions run)
 integrated_account.unified_model_override          (one connected account's override)
 ```
 
@@ -45,7 +45,20 @@ integrated_account.unified_model_override          (one connected account's over
 | **Environment override** | `truto env-unified-model-mappings` | Per-environment, applies to every account in that environment | Tweaking how an integration's data is shaped for your environment |
 | **Per-account override** | `truto accounts update <id>` (sets `unified_model_override`) | One connected account | One specific customer's instance has a custom field name or extra envelope |
 
-The merge is **deep across the `config` object but field-replacing within each mapping**: setting `config.response_mapping` in an override replaces the base `response_mapping` entirely. There's no JSONata-internal merge — you can't "add a field" to a base `response_mapping`; you have to write the full expression.
+**Environment override — field-replacing.** The merge is deep across the `config` object but field-replacing within each mapping: setting `config.response_mapping` (or `query_mapping`, `request_body_mapping`, ...) replaces the base field entirely, and only your expression runs. There's no JSONata-internal merge — you can't "add a field" to a base `response_mapping`; you have to write the full expression.
+
+**Per-account override — result-merging.** The account's expression runs *beside* the expression in effect (base or environment), against the same input, and its result is merged over that one's result. So an account override returns only what it changes or adds — and anything the base returns that the override doesn't is still there:
+
+| Account field | How its result combines |
+|---|---|
+| `response_mapping` | Shallow-merged over each mapped record (top-level keys; a returned object replaces the base one whole). A string result replaces the record. |
+| `query_mapping` | Shallow-merged over the mapped query — **base-only keys are still sent**. Return `"truto_replace": true` to make the override's result the whole query (Truto strips `truto_replace` before calling the integration). |
+| `request_body_mapping` | Deep-merged into the mapped body. |
+| `resource`, `method`, `response_mapping_method`, `related_resources` | Used in place of the base value. |
+
+An account `query_mapping`, `request_body_mapping` or `response_mapping` runs only when the mapping in effect has the same field; otherwise it is ignored without an error.
+
+> **Gotcha — an account `query_mapping` doesn't replace the base query.** If the base mapping adds a key only in some cases (a search text when a date filter is set, say), that key still goes out next to your override's keys and can send the call to a different endpoint. Wrap the override: `$merge([{ ...your keys... }, { "truto_replace": true }])`. An environment `query_mapping` needs no `truto_replace`: it already replaces the base expression.
 
 There's also a fourth surface used for visibility/schema, not runtime behavior:
 
@@ -285,9 +298,9 @@ truto accounts update "$ACCOUNT_ID" -b '{
 }'
 ```
 
-The shape under `<model>.<resource>.<method>` is a partial of the same `config` schema used by environment overrides — set only the fields you want to override.
+The shape under `<model>.<resource>.<method>` (methods `list`, `get`, `create`, `update`, `delete` only) is a partial of the same `config` schema used by environment overrides — set only the fields you want to override. Unlike an environment override, the account's expressions run beside the base ones and their results are merged (see [the three layers](#the-mental-model--three-layers)), so this `response_mapping` returns only the fields it changes; the base fields stay.
 
-> The schema explicitly lists `resource`, `method`, `response_mapping`, `response_mapping_method`, `query`, `query_schema`, `query_mapping`, `request_body_mapping`, `request_body_schema`, `body`, `file_upload`, `after`, `before`, `side_load`. The runtime **also** picks up `path_mapping`, `error_mapping`, `request_header_mapping`, and `response_header_mapping` if you set them — if you need them, set them and they take effect.
+> The account schema accepts `resource`, `method`, `response_mapping`, `response_mapping_method`, `query`, `query_schema`, `query_mapping`, `request_body_mapping`, `request_body_schema`, `body`, `file_upload`, `after`, `before`, `side_load`, `related_resources`. Of those, `query`, `body`, `query_schema`, `request_body_schema`, `file_upload`, `side_load`, `before` and `after` are accepted but not used. Any other field (`path_mapping`, `error_mapping`, `request_header_mapping`, `response_header_mapping`, ...) or a custom method key is rejected with `400`; use an environment override for those.
 
 To remove an account-level override, `update` `unified_model_override` back to the desired state (or set the relevant subtree to `null` / omit it):
 

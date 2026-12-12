@@ -26,7 +26,7 @@ This skill authors those mappings. `truto unified-mappings build` runs an LLM lo
 | You need one app's raw data only | Use the Proxy API (every plan). No mapping needed. |
 | You need your own unified model (new schema) | A Pro feature (mapping editor, version history). Build mappings here, after the model exists (`truto unified-models list`). |
 | Fix one field for every account | Hand-edit the base (`unified-model-mappings`) or the environment override (`env-unified-model-mappings`), see [truto-cli](../truto-cli/SKILL.md); test with `truto unified test-mapping`. |
-| Fix one customer's account only | Set that account's `unified_model_override` (`truto accounts update <id>`); see [Unified API Customization](../truto/references/unified-api-customization.md). |
+| Fix one customer's account only | Set that account's `unified_model_override` (`truto accounts update <id>`); see [Unified API Customization](../truto/references/unified-api-customization.md). Its expressions run beside the base ones and their results are merged in, so a `query_mapping` there keeps the base's other query keys unless it returns `"truto_replace": true`. |
 
 This skill covers the **build -> optional edit -> apply -> eligible read verification** workflow. It does NOT cover:
 
