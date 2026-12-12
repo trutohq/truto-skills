@@ -275,6 +275,26 @@ truto environment-integrations override-webhook <id> \
 
 `--handle-verification` and `--payload-transform` take JSONata evaluated against the inbound payload (`body`, `raw_body`, `headers`, `query_params`, `context`). `payload_transform` runs first and its result replaces that payload. `handle_verification` must return an object whose `type` is `verify`, `payload`, or `meta`. On a `POST`, `null` or nothing fails the request, and an object with no `type` (or another one) is acknowledged without being processed on the per-account webhook URL but signature-checked and processed on the installed-integration URL. It also runs on a vendor's `GET` check of the URL (Meta's `hub.challenge`): only a `verify` answer is sent back, and a `GET` can't change the account.
 
+#### Rotate your own OAuth app's client secret (`rotate-secret`, CLI 1.0.52 and later)
+
+Use it for "rotate my SharePoint secret" and similar requests. It finds the install by integration name in the signed-in environment, sets the new secret on every credential method whose client id is the team's own (`oauth2`, `oauth`, `keka_oauth`, `oauth2_client_credentials`, or a legacy single credential), and keeps the rest of the override, client ids included. Connected accounts use the new secret from their next token refresh; they don't reconnect.
+
+```bash
+truto environment-integrations rotate-secret sharepoint --dry-run     # what would change; asks for nothing
+truto environment-integrations rotate-secret sharepoint               # hidden prompt
+pbpaste | truto environment-integrations rotate-secret sharepoint --secret-stdin
+truto environment-integrations rotate-secret sharepoint --method oauth2   # one method only
+truto environment-integrations rotate-secret sharepoint --environment-integration-id <id>
+```
+
+- **Never take the secret in chat.** Run `--dry-run` yourself to confirm the install and the methods it would change. Then give the person the exact command to run in their own terminal (it asks with hidden input), or to pipe the secret from a file or the clipboard into `--secret-stdin`. A secret pasted into chat stays in your transcript.
+- The secret is never an argument: `--secret <value>` is refused, and the command never prints the secret, also with `--verbose` or `-o json`.
+- A method whose client id is a placeholder (`{{client_id}}`), empty or `dummy` is skipped and listed. With no method left, the command refuses ("no OAuth app of your own"): set an own app first.
+- Methods with different client ids are different apps: the command refuses until `--method <name>` picks one.
+- More than one install of the name (a `truto login` profile can see several environments) is refused with each id and its environment; pick one with `--environment-integration-id`.
+- The secret must be printable ASCII with no leading or trailing space. The mask `********` is refused, because sent back it keeps the old secret.
+- Tell the person to keep the old secret active at the provider for about 10 minutes, then delete it.
+
 For end-to-end workflows (when to override what, JSONata scope per surface, debugging tips), see the [Customizing Integrations](../../truto/references/customizing-integrations.md) reference in the `truto` skill.
 
 ### API Tokens (`truto api-tokens`)
