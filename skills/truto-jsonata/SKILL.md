@@ -97,7 +97,7 @@ See [Usage in Truto](./references/usage-in-truto.md) for the complete map with e
 
 ### Per-integrated-account override
 
-`PATCH /integrated-account/:id` `unified_model_override.<model>.<resource>.<method>.<mapping_field>` — same scope as the corresponding mapping field above, but takes precedence for that one connected account.
+`PATCH /integrated-account/:id` `unified_model_override.<model>.<resource>.<method>.<mapping_field>` — same scope as the corresponding mapping field above, for that one connected account. Only `response_mapping`, `query_mapping` and `request_body_mapping` take an expression here, and each runs **beside** the base (or environment) expression: its result is merged over the base result, it does not replace the expression. A `query_mapping` override keeps the base's other query keys unless it returns `"truto_replace": true` (Truto strips that key before the call). Details: [references/usage-in-truto.md](./references/usage-in-truto.md#query_mapping--translate-the-unified-api-query-into-the-integrations-query).
 
 ### Environment integration overrides (HTTP layer)
 

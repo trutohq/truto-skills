@@ -32,7 +32,7 @@ Each surface gets a different evaluation context (i.e. which top-level variables
 | Unified mapping override | `config.is_partial_expression` | `data`, `query`, `rawQuery`, `before`, `id`, `requestBody`, `rawBody` |
 | Unified mapping override | `config.before[].run_if` / `config.after[].run_if` (and `config` when string) | `id`, `query`, `body`, `context`, `data`, `step` |
 | Unified mapping override | `config.side_load.*.response_mapping` | per-item: `response`, `query`, `rawQuery`, `body` |
-| Per-account override | `unified_model_override.<model>.<resource>.<method>.<mapping>` | Same as the corresponding mapping field above |
+| Per-account override | `unified_model_override.<model>.<resource>.<method>.<mapping>` (`response_mapping`, `query_mapping`, `request_body_mapping` only) | Same as the corresponding mapping field above. Runs beside it; its result is merged over that field's result (see §1) |
 | Env integration override | `override.error_expression` (and per-method `error_expression`) | `response`, `headers`, `status`, `data` |
 | Env integration override | `override.authorization.config.expression` (when `format: 'header'`) | `url`, `requestOptions`, `context` |
 | Env integration override | `override.pagination.config.*_expression` (when `format: 'dynamic'`) | `query`, `url`, `requestOptions` (+ `response`, `body`, `paginationValues` for cursor) |
@@ -63,6 +63,8 @@ When a unified API call is made for an integration, Truto looks up the `(integra
 2. Your environment-specific override in `environment_unified_model_resource_method`.
 
 The override layer is the customer-facing way to change how a specific resource/method behaves for one of your environments — without forking the unified model.
+
+A third layer, one connected account's `unified_model_override`, works differently: its expressions don't replace the fields above, they run **beside** them and their results are merged over the results (`response_mapping` per record, top-level keys; `query_mapping` shallow; `request_body_mapping` deep). For `query_mapping`, keys only the base returns are still sent unless the account expression returns `"truto_replace": true` — see [`query_mapping`](#query_mapping--translate-the-unified-api-query-into-the-integrations-query) below.
 
 > **For the full lifecycle** — discovering existing mappings, finding `environment_unified_model_id`, the deep-merge semantics, testing changes, common gotchas, and end-to-end worked examples — see [Unified API Customization](../../truto/references/unified-api-customization.md) in the main `truto` skill. This section focuses on the JSONata-bearing fields and their evaluation contexts.
 
@@ -175,7 +177,15 @@ The unified API has a standard query syntax (`limit`, `cursor`, `since`, filter 
 }
 ```
 
-The result of the expression replaces the outbound query string verbatim.
+The result of the expression replaces the outbound query string verbatim. An environment `query_mapping` replaces the base expression, so only yours runs.
+
+**Per-account `query_mapping` and `truto_replace`.** An account's `unified_model_override.<model>.<resource>.<method>.query_mapping` does **not** replace the base (or environment) expression. Both run, and the account's result is shallow-merged over the mapped query — so a key only the base returns (a search text it adds when a date filter is set, say) is still sent. To make the account's result the whole query, return a truthy `truto_replace`:
+
+```
+$merge([{ "status": query.status, "modifiedSince": query.updated_at.gt }, { "truto_replace": true }])
+```
+
+`truto_replace` is a `truto_` key, so Truto strips it before calling the integration. It is read only on the account level: in an environment or base `query_mapping` it does nothing.
 
 ### `request_body_mapping` — translate the unified-API body into the integration's body
 
