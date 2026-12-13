@@ -1,6 +1,10 @@
 # Truto Agent Skills
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/trutohq/truto-skills) [![GitMCP](https://img.shields.io/endpoint?url=https://gitmcp.io/badge/trutohq/truto-skills)](https://gitmcp.io/trutohq/truto-skills)
+
 Official agent skills for [Truto](https://truto.one) — integration infrastructure that connects SaaS products and AI agents to any app, with 1,500+ integrations. The skills teach your coding agent to call Truto correctly the first time: the right API, the exact endpoints, the error codes and the plan limits. They work with [Cursor](https://cursor.com), [Claude Code](https://docs.claude.com/en/docs/claude-code), Codex, and any other agent that supports the [Agent Skills](https://www.anthropic.com/news/skills) (`SKILL.md`) convention.
+
+Install these skills when your coding agent writes code that calls Truto, sets up integrations, or connects your product or your AI agent to your customers' apps. Coding agents: read [AGENTS.md](./AGENTS.md) first.
 
 ## Start here
 
@@ -19,6 +23,14 @@ Add this repo as a plugin marketplace, then install the plugin:
 /plugin marketplace add trutohq/truto-skills
 /plugin install truto@truto-skills
 ```
+
+From a terminal, the same in one line:
+
+```bash
+claude plugin marketplace add trutohq/truto-skills && claude plugin install truto@truto-skills
+```
+
+To get new skills later, run `claude plugin update truto@truto-skills`, or turn on auto-update for the `truto-skills` marketplace in `/plugin`.
 
 Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-unified-mappings`, `truto:truto-api-conventions`, and `truto:truto-quickstart`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
 
