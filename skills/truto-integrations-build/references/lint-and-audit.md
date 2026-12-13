@@ -98,6 +98,21 @@ Fires once for the whole file when no method has a description (zero MCP tools),
 - **Example:** "none of the 12 method(s) has a description (no `description` documentation row and no inline `description`), so the integration exposes zero MCP tools..."
 - **Action:** `truto integrations build <docs-url> --docs-only <slug>` to generate description rows, then `truto integrations apply <slug>.docs.integration.json --docs-only`. See [Known Mistakes](known-mistakes.md) for the full pattern and which betas have hit it.
 
+### Agent-readiness rules (CLI 1.0.54 and later)
+
+What an agent needs from each method to call it as a tool. Each finding has a stable `rule` id and, for a schema property, a `path`: compare findings by rule, resource, method and path, never by message.
+
+| `rule` | Severity | Fires on |
+|---|---|---|
+| `no_description` | `warn` | A method with no description (no row and no inline `description`). It is not offered as an MCP tool. |
+| `short_description` | `warn` | A description under 25 characters after trimming, such as "List deals". |
+| `write_without_body_schema` | `warn` | A POST, PUT or PATCH with no `body_schema`. Not when `add_query_to_body` is set (the query is the body). In the shared view of an integration you do not own, a write whose only input is a `query_schema` is `info`, because that view hides `add_query_to_body`. |
+| `untyped_property` | `warn` | A property in a query, body or response schema with no `type`, `$ref`, `enum`, `const` or combinator. `path` names it, for example `body_schema.contact.email`. |
+
+One gap gives one finding: when `docs_completeness` already names a missing description or body schema for a method, or the zero-tools finding covers every method, these rules add nothing for it. A method with no description gets only `no_description`.
+
+- **Action:** write or regenerate the description and schema rows (`truto integrations build <docs-url> --docs-only <slug>`, or edit the rows in the file), then lint again. These are warnings: an integration that linted clean before 1.0.54 can now exit 1, and the build's `confidence: high` needs them gone.
+
 ---
 
 ## Severity levels
@@ -116,7 +131,7 @@ Fires once for the whole file when no method has a description (zero MCP tools),
 |------|---------|
 | 0 | No findings worse than the threshold (info-only, or all warnings ignored) |
 | 1 | Blocking findings present |
-| 2 | Input error (file unreadable, slug not found, parse failure, directory passed instead of file) |
+| 2 | Input error (file unreadable, slug not found, parse failure, directory passed instead of file, unknown option) |
 
 ### `--ignore-warnings`
 
@@ -180,7 +195,7 @@ Offline except two reads: the category list, which falls back to the built-in li
 truto integrations lint acme
 ```
 
-Fetches the live integration's `config` from the platform, wraps it in a synthetic IntegrationFile, and audits that. Documentation rows are NOT fetched -- `description_quality` produces no findings in slug mode. The headline value is the structural checks (`method_naming`, `presence_check`, `critic_method_config`).
+Fetches the live integration's `config` from the platform, wraps it in a synthetic IntegrationFile, and audits that. It also reads every live documentation row, for the description, tool-name, file-upload, orphan-row and agent-readiness checks; `description_quality` still produces no findings in slug mode. A shared integration your team can read but does not own is found by name too (CLI 1.0.54 and later), and its shared view hides some request settings, as the agent-readiness table says.
 
 The CLI distinguishes file vs. slug by checking whether the argument resolves to an existing file on disk (via `stat`). Directories are rejected with a clear error.
 
