@@ -1,11 +1,34 @@
 {
   "name": "truto-skills",
-  "owner": { "name": "Truto", "url": "https://truto.one" },
+  "description": "Official Truto plugin for Claude Code: skills that teach coding agents to connect SaaS products and AI agents to 1,500+ apps through Truto's Proxy and unified APIs, MCP servers and CLI.",
+  "owner": {
+    "name": "Truto",
+    "url": "https://truto.one"
+  },
   "plugins": [
     {
       "name": "truto",
       "source": "./",
-      "description": "Official Truto plugin: skills for the unified API, CLI, JSONata, Link SDK, and API conventions."
+      "description": "Official Truto plugin: skills for the unified API, CLI, JSONata, Link SDK, and API conventions.",
+      "category": "development",
+      "keywords": [
+        "truto",
+        "mcp",
+        "model-context-protocol",
+        "ai-agents",
+        "agent-skills",
+        "claude-code",
+        "cursor",
+        "unified-api",
+        "integrations",
+        "oauth",
+        "api",
+        "crm",
+        "hris",
+        "ats",
+        "ticketing",
+        "accounting"
+      ]
     }
   ]
 }
