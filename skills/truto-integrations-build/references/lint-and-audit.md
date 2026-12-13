@@ -106,7 +106,7 @@ What an agent needs from each method to call it as a tool. Each finding has a st
 |---|---|---|
 | `no_description` | `warn` | A method with no description (no row and no inline `description`). It is not offered as an MCP tool. |
 | `short_description` | `warn` | A description under 25 characters after trimming, such as "List deals". |
-| `write_without_body_schema` | `warn` | A POST, PUT or PATCH with no `body_schema`. Not when `add_query_to_body` is set (the query is the body). In the shared view of an integration you do not own, a write whose only input is a `query_schema` is `info`, because that view hides `add_query_to_body`. |
+| `write_without_body_schema` | `warn` | A POST, PUT or PATCH with no `body_schema`. Not when `add_query_to_body` is set (the query is the body). A write that takes no body says so with an empty `body_schema`, `{"type": "object"}`. In the shared view of an integration you do not own, a write whose only input is a `query_schema` is `info`, because that view hides `add_query_to_body`. |
 | `untyped_property` | `warn` | A property in a query, body or response schema with no `type`, `$ref`, `enum`, `const` or combinator. `path` names it, for example `body_schema.contact.email`. |
 
 One gap gives one finding: when `docs_completeness` already names a missing description or body schema for a method, or the zero-tools finding covers every method, these rules add nothing for it. A method with no description gets only `no_description`.
