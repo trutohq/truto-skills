@@ -286,7 +286,7 @@ From CLI 1.0.53, `--secret <name>` picks any secret the install holds. Truto lis
 | `client_secret` | `credentials.<method>.config.client.secret` | The default. `--client-id` sets a new client id with it |
 | `jwt_private_key` | `credentials.<method>.config.signing.key` | Several lines: `--secret-file` or `--secret-stdin`. `--signing-id` sets a new key id with it |
 | `aws_secret_access_key` | `credentials.<method>.config.signing.secret_access_key` | Needs `--access-key-id`: AWS issues them as a pair |
-| `aws_session_token` | `credentials.<method>.config.signing.session_token` | |
+| `aws_session_token` | `credentials.<method>.config.signing.session_token` | With a new `--access-key-id`, rotate `aws_secret_access_key` first: the command refuses, because Truto would clear the stored secret access key |
 | `webhook_secret`, `webhook_password` | `webhook.signature_verification.config.secret` / `.password` | |
 | `env:<NAME>` | the secret environment variable `<NAME>` | |
 
