@@ -275,24 +275,43 @@ truto environment-integrations override-webhook <id> \
 
 `--handle-verification` and `--payload-transform` take JSONata evaluated against the inbound payload (`body`, `raw_body`, `headers`, `query_params`, `context`). `payload_transform` runs first and its result replaces that payload. `handle_verification` must return an object whose `type` is `verify`, `payload`, or `meta`. On a `POST`, `null` or nothing fails the request, and an object with no `type` (or another one) is acknowledged without being processed on the per-account webhook URL but signature-checked and processed on the installed-integration URL. It also runs on a vendor's `GET` check of the URL (Meta's `hub.challenge`): only a `verify` answer is sent back, and a `GET` can't change the account.
 
-#### Rotate your own OAuth app's client secret (`rotate-secret`, CLI 1.0.52 and later)
+#### Rotate a secret (`rotate-secret`)
 
-Use it for "rotate my SharePoint secret" and similar requests. It finds the install by integration name in the signed-in environment, sets the new secret on every credential method whose client id is the team's own (`oauth2`, `oauth`, `keka_oauth`, `oauth2_client_credentials`, or a legacy single credential), and keeps the rest of the override, client ids included. Connected accounts use the new secret from their next token refresh; they don't reconnect.
+Use it for "rotate my SharePoint secret" and similar requests. It finds the install by integration name in the signed-in environment and changes one secret, keeping the rest of the override, client ids included. With no `--secret` (CLI 1.0.52 and later) it rotates the client secret: it sets the new secret on every credential method whose client id is the team's own (`oauth2`, `oauth`, `keka_oauth`, `oauth2_client_credentials`, or a legacy single credential). Connected accounts use the new secret from their next token refresh; they don't reconnect.
+
+From CLI 1.0.53, `--secret <name>` picks any secret the install holds. Truto lists the names (never the values), so a kind added later works with no CLI update:
+
+| `--secret` | What it sets | Notes |
+| --- | --- | --- |
+| `client_secret` | `credentials.<method>.config.client.secret` | The default. `--client-id` sets a new client id with it |
+| `jwt_private_key` | `credentials.<method>.config.signing.key` | Several lines: `--secret-file` or `--secret-stdin`. `--signing-id` sets a new key id with it |
+| `aws_secret_access_key` | `credentials.<method>.config.signing.secret_access_key` | Needs `--access-key-id`: AWS issues them as a pair |
+| `aws_session_token` | `credentials.<method>.config.signing.session_token` | With a new `--access-key-id`, rotate `aws_secret_access_key` first: the command refuses, because Truto would clear the stored secret access key |
+| `webhook_secret`, `webhook_password` | `webhook.signature_verification.config.secret` / `.password` | |
+| `env:<NAME>` | the secret environment variable `<NAME>` | |
 
 ```bash
 truto environment-integrations rotate-secret sharepoint --dry-run     # what would change; asks for nothing
-truto environment-integrations rotate-secret sharepoint               # hidden prompt
+truto environment-integrations rotate-secret sharepoint               # client secret, hidden prompt
 pbpaste | truto environment-integrations rotate-secret sharepoint --secret-stdin
 truto environment-integrations rotate-secret sharepoint --method oauth2   # one method only
 truto environment-integrations rotate-secret sharepoint --environment-integration-id <id>
+truto environment-integrations rotate-secret acme --secret webhook_secret
+truto environment-integrations rotate-secret acme --secret jwt_private_key --secret-file key.pem
+truto environment-integrations rotate-secret acme --secret aws_secret_access_key --access-key-id <id>
+truto integrations rotate-secret acme --secret client_secret          # an integration your team owns
 ```
 
-- **Never take the secret in chat.** Run `--dry-run` yourself to confirm the install and the methods it would change. Then give the person the exact command to run in their own terminal (it asks with hidden input), or to pipe the secret from a file or the clipboard into `--secret-stdin`. A secret pasted into chat stays in your transcript.
-- The secret is never an argument: `--secret <value>` is refused, and the command never prints the secret, also with `--verbose` or `-o json`.
-- A method whose client id is a placeholder (`{{client_id}}`), empty or `dummy` is skipped and listed. With no method left, the command refuses ("no OAuth app of your own"): set an own app first.
+- **Never take the secret in chat.** Run `--dry-run` yourself to confirm the install and the fields it would change. Then give the person the exact command to run in their own terminal (it asks with hidden input), or to pipe the secret from a file or the clipboard into `--secret-stdin`, or to read it with `--secret-file <path>`. A secret pasted into chat stays in your transcript.
+- The secret is never an argument: `--secret` takes a field name, a value there is refused without being echoed, and the command never prints the secret, also with `--verbose` or `-o json`.
+- With no `--secret` and no own OAuth app, the command asks which secret to rotate; with no terminal it refuses and lists the secret fields that are set (name, method, paired id; never a value). Pass one with `--secret`.
+- A method whose client id or access key id is a placeholder (`{{client_id}}`), empty or `dummy` is skipped and listed. With no method left, rotating the client secret refuses ("no OAuth app of your own"): set an own app first.
 - Methods with different client ids are different apps: the command refuses until `--method <name>` picks one.
+- A new client id or access key id belongs to a new app, so Truto drops that app's other secrets you leave out. The command warns and names them; rotate each one next.
 - More than one install of the name (a `truto login` profile can see several environments) is refused with each id and its environment; pick one with `--environment-integration-id`.
-- The secret must be printable ASCII with no leading or trailing space. The mask `********` is refused, because sent back it keeps the old secret.
+- No secret may start or end with a space. A client, AWS or webhook secret must be printable ASCII. A JWT private key may also have line breaks, and it can't be typed at the prompt. A secret environment variable may hold any character but a control character. The mask `********` is always refused, because sent back it keeps the old secret.
+- An older Truto server can't list secret fields: there the command rotates the client secret only, as CLI 1.0.52 did, and refuses every other name.
+- `truto integrations rotate-secret` changes the base config of an integration your team owns. Installs that set their own value keep it.
 - Tell the person to keep the old secret active at the provider for about 10 minutes, then delete it.
 
 For end-to-end workflows (when to override what, JSONata scope per surface, debugging tips), see the [Customizing Integrations](../../truto/references/customizing-integrations.md) reference in the `truto` skill.
