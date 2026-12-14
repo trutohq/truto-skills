@@ -217,6 +217,18 @@ For `create` / `update` / custom write methods. Works the same way as `query_map
 
 Keys whose value is `undefined` are left out of the object, so missing `body` fields are not sent.
 
+**Refuse a bad request with a `400`.** In `query_mapping`, `request_body_mapping`, `request_header_mapping`, `path_mapping` and `resource.expression` / `method.expression`, call `$error("message")` or `$assert(condition, "message")` to refuse the call. The caller gets HTTP `400` whose `message` is your text alone, with no `truto_is_remote_error`, before the request to the integration; a sync job run stops on it without retrying. Any other failure (a type error, a bad path) stays a `500` such as `Error while mapping request body in the unified API`. `before` steps run first and are not covered: a `$error()` there is still a `500`.
+
+Guard a body check with `$exists(body)`: the first call over the default body has no `body`, and a refusal there fails every call with a `500`.
+
+```json
+{
+  "config": {
+    "request_body_mapping": "$exists(body) and $not(body.type in [\"bank\", \"customer\"]) ? $error(\"type must be bank or customer\") : { \"type\": body.type, \"amount\": body.amount }"
+  }
+}
+```
+
 ### `path_mapping` — compute the integration's URL path
 
 Returns the path string. Most useful when the path varies by query/body content (e.g. tenant-scoped endpoints).
