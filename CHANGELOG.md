@@ -10,6 +10,8 @@ Dates are `YYYY-MM-DD`.
 
 ### Changed
 
+- `skills/truto-jsonata/references/usage-in-truto.md` — A unified request mapping (`query_mapping`, `request_body_mapping`, `request_header_mapping`, `path_mapping`, or a resource or method expression) can refuse a call with `$error()` or `$assert()`: the caller gets a `400` with the mapping's own message, before the request to the integration. Other mapping failures stay a `500`, and so does a `$error()` in a `before` step. A body check needs a `$exists(body)` guard, because the pass over the default body has no `body`.
+
 - `.claude-plugin/plugin.json` — No longer pins `"version": "0.1.0"`. Claude Code now tracks this repository's commits, so `claude plugin update truto@truto-skills` (or auto-update for the `truto-skills` marketplace) brings new skills. With the pinned version, an update reported "already at the latest version" and kept the first copy.
 - `.claude-plugin/marketplace.json` — Adds a marketplace `description`, and a `category` and `keywords` for the `truto` plugin. `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json` get the same, wider `keywords` (mcp, model-context-protocol, ai-agents, unified-api, oauth, crm, hris, ats, ticketing, accounting).
 - `AGENTS.md` (new), `CLAUDE.md` (new), `README.md` — A guide for coding agents: what the repository is, how to install and update the skills, how to authenticate against Truto, the docs MCP server, and how to change a skill. `README.md` adds DeepWiki and GitMCP badges, a line on when to install the skills, and the one-line terminal install.
