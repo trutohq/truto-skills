@@ -1,12 +1,25 @@
 # Customizing the Unified API
 
-The Truto unified API is configurable per-environment and per-account. You can:
+Read this when a unified API response is missing a field, has the wrong shape for one customer, or covers a domain Truto does not ship. Pick the row that matches, then follow that workflow.
+
+| Situation | Workflow | Plan needed |
+|---|---|---|
+| Surface a custom field or change a mapping for every account in your environment | [Workflow 1](#workflow-1--modify-an-existing-unified-api-mapping-per-environment) | Pro for the unified API you change (or the 30-day trial) |
+| One customer's instance behaves differently | [Workflow 2](#workflow-2--override-one-connected-account) | Pro for the unified API you change (or the 30-day trial) |
+| A domain Truto has no unified model for, or a different shape | [Workflow 3](#workflow-3--create-your-own-unified-model) | Pro (or the 30-day trial) |
+| You only need a field the unified schema lacks, once | Skip all this: use the [Proxy API](./proxy-and-custom-api.md) or `remote_data` | Any plan |
+
+**Plan gate.** The pre-built unified APIs are part of the Pro add-on. So are your own unified models, the mapping editor and mapping version history. Without Pro, after the 30-day trial: creating your own unified model fails with `402` `add_on_required`, and installing or calling a pre-built unified API fails with `402` `unified_add_on_required`. Installs stop on day 31 of the trial; calls and syncs on what is already installed keep working until day 38. Fix: turn on Pro in Settings > Billing. See [Plans and Billing](./plans-and-billing.md). Writing a mapping does not send an app request, so it is not an API call. Testing it with a real unified call counts as a call per request Truto sends to the app (Free: 25,000 a month). Prefer the local test commands in [Iterate locally](#3-iterate-locally).
+
+Truto reads each app live. A mapping changes how the response is shaped; it does not copy data.
+
+The unified API is configurable per-environment and per-account. You can:
 
 - **Modify an existing unified API mapping** for one of your environments (e.g. surface a custom field, change a query translation, override an error shape) — the most common operation.
 - **Override a single connected account's mapping** when one customer's instance behaves differently from the rest of the integration.
 - **Create your own unified models** with their own resources, schemas, and per-integration mappings — for domains Truto doesn't ship with.
 
-This reference walks through the full lifecycle: the mental model, the discovery commands to figure out what's already there, the write commands to make changes, worked examples, and how to test and roll back.
+This reference covers the full lifecycle: the mental model, the discovery commands to figure out what's already there, the write commands to make changes, worked examples, and how to test and roll back.
 
 > **Tooling.** All workflows below use the **Truto CLI** as the primary path — every customization endpoint has a first-class command. The CLI is described in detail in the **Truto CLI** companion skill. If you'd rather call the HTTP API directly (CI scripts, non-Node environments, etc.), every command corresponds 1-to-1 with an HTTP endpoint — see the [Direct HTTP API reference](#appendix--direct-http-api) at the bottom.
 
@@ -16,13 +29,13 @@ This reference walks through the full lifecycle: the mental model, the discovery
 
 ## The mental model — three layers
 
-When the unified API receives a call, it composes the mapping from up to three layers, deep-merged in priority order (later wins):
+When the unified API receives a call, it combines up to three layers. The first two merge as config; the third merges as results:
 
 ```
 unified_model_resource_method.config       (base — defined per-integration per-method)
-  ↓ merged with
+  ↓ config deep-merged with (a mapping field you set replaces the base field)
 environment_unified_model_resource_method.config   (your environment's override)
-  ↓ merged with
+  ↓ results merged with (both expressions run)
 integrated_account.unified_model_override          (one connected account's override)
 ```
 
@@ -32,7 +45,20 @@ integrated_account.unified_model_override          (one connected account's over
 | **Environment override** | `truto env-unified-model-mappings` | Per-environment, applies to every account in that environment | Tweaking how an integration's data is shaped for your environment |
 | **Per-account override** | `truto accounts update <id>` (sets `unified_model_override`) | One connected account | One specific customer's instance has a custom field name or extra envelope |
 
-The merge is **deep across the `config` object but field-replacing within each mapping**: setting `config.response_mapping` in an override replaces the base `response_mapping` entirely. There's no JSONata-internal merge — you can't "add a field" to a base `response_mapping`; you have to write the full expression.
+**Environment override — field-replacing.** The merge is deep across the `config` object but field-replacing within each mapping: setting `config.response_mapping` (or `query_mapping`, `request_body_mapping`, ...) replaces the base field entirely, and only your expression runs. There's no JSONata-internal merge — you can't "add a field" to a base `response_mapping`; you have to write the full expression.
+
+**Per-account override — result-merging.** The account's expression runs *beside* the expression in effect (base or environment), against the same input, and its result is merged over that one's result. So an account override returns only what it changes or adds — and anything the base returns that the override doesn't is still there:
+
+| Account field | How its result combines |
+|---|---|
+| `response_mapping` | Shallow-merged over each mapped record (top-level keys; a returned object replaces the base one whole). A string result replaces the record. |
+| `query_mapping` | Shallow-merged over the mapped query — **base-only keys are still sent**. Return `"truto_replace": true` to make the override's result the whole query (Truto strips `truto_replace` before calling the integration). |
+| `request_body_mapping` | Deep-merged into the mapped body. |
+| `resource`, `method`, `response_mapping_method`, `related_resources` | Used in place of the base value. |
+
+An account `query_mapping`, `request_body_mapping` or `response_mapping` runs only when the mapping in effect has the same field; otherwise it is ignored without an error.
+
+> **Gotcha — an account `query_mapping` doesn't replace the base query.** If the base mapping adds a key only in some cases (a search text when a date filter is set, say), that key still goes out next to your override's keys and can send the call to a different endpoint. Wrap the override: `$merge([{ ...your keys... }, { "truto_replace": true }])`. An environment `query_mapping` needs no `truto_replace`: it already replaces the base expression.
 
 There's also a fourth surface used for visibility/schema, not runtime behavior:
 
@@ -272,9 +298,9 @@ truto accounts update "$ACCOUNT_ID" -b '{
 }'
 ```
 
-The shape under `<model>.<resource>.<method>` is a partial of the same `config` schema used by environment overrides — set only the fields you want to override.
+The shape under `<model>.<resource>.<method>` (methods `list`, `get`, `create`, `update`, `delete` only) is a partial of the same `config` schema used by environment overrides — set only the fields you want to override. Unlike an environment override, the account's expressions run beside the base ones and their results are merged (see [the three layers](#the-mental-model--three-layers)), so this `response_mapping` returns only the fields it changes; the base fields stay.
 
-> The schema explicitly lists `resource`, `method`, `response_mapping`, `response_mapping_method`, `query`, `query_schema`, `query_mapping`, `request_body_mapping`, `request_body_schema`, `body`, `file_upload`, `after`, `before`, `side_load`. The runtime **also** picks up `path_mapping`, `error_mapping`, `request_header_mapping`, and `response_header_mapping` if you set them — if you need them, set them and they take effect.
+> The account schema accepts `resource`, `method`, `response_mapping`, `response_mapping_method`, `query`, `query_schema`, `query_mapping`, `request_body_mapping`, `request_body_schema`, `body`, `file_upload`, `after`, `before`, `side_load`, `related_resources`. Of those, `query`, `body`, `query_schema`, `request_body_schema`, `file_upload`, `side_load`, `before` and `after` are accepted but not used. Any other field (`path_mapping`, `error_mapping`, `request_header_mapping`, `response_header_mapping`, ...) or a custom method key is rejected with `400`; use an environment override for those.
 
 To remove an account-level override, `update` `unified_model_override` back to the desired state (or set the relevant subtree to `null` / omit it):
 
@@ -705,6 +731,7 @@ This is the source of truth at runtime — if a field appears here, the unified 
 - **`unified-models update` requires `version`.** The platform uses optimistic locking on this resource. Fetch the current row with `truto unified-models get <id>` first and include its `version` in the body. (Mapping rows don't require this — only the model itself.)
 - **The base unified model is shared across teams.** If you're customizing a Truto-shipped unified model (e.g. `crm`), all of your changes go into the **environment** override or the per-account override — not into the base. Only your custom unified models can have their base mappings edited directly.
 - **Custom unified models are team-private.** Only your team can see and use them; you can't share a custom unified model across teams.
+- **A `402` on any command here means a missing Pro add-on, not a bad body.** Check `truto_error_code`: `add_on_required` or `unified_add_on_required` means turn on Pro (Settings > Billing, team admin; the CLI and API token cannot do it). See [Plans and Billing](./plans-and-billing.md#limit-errors).
 - **Local eval commands don't run the full pipeline.** `truto jsonata eval` and `truto unified test-mapping` only run JSONata — not auth, `before`/`after` hooks, or operator-based mappings (`test-mapping` warns on object-form mappings). The meta endpoint and a real unified call are still the source of truth after the expression looks right.
 
 ---

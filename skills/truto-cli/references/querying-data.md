@@ -1,10 +1,23 @@
 # Querying Data from Connected Accounts
 
-This is the discovery-first reference for fetching data from a Truto-connected account. Read this **before** writing any `truto unified`, `truto proxy`, or `truto custom` command. The single most common LLM failure mode against Truto is guessing resource and method names — every step below exists to make that impossible.
+Read this **before** you write any `truto unified`, `truto proxy` or `truto custom` command against a connected account (a customer's linked app, also called an integrated account or connection). The most common agent failure is a guessed resource or method name. Every step below prevents it.
+
+## Which command, which plan, what it costs
+
+| Command | Use when | Plan | Billed calls |
+| --- | --- | --- | --- |
+| `truto proxy` | You want the app's own fields, or the app has no unified model | Every plan | 1 per successful request |
+| `truto unified` | You want one schema across apps in a category (crm, ats, hris, ...) | Pro add-on (30-day trial on Free); else 402 `unified_add_on_required` | 1 per successful request Truto sends to the app. A unified call that fans out to 3 requests is 3 calls |
+| `truto custom` | The app has an HTTP path that is not mapped as a resource | Every plan | 1 per successful request |
+| `truto batch` | Several operations for one account in one request | Same as the operations inside | 1 per successful operation request |
+| `truto export` | All pages of a resource | Proxy: every plan. `model/resource`: Pro | 1 per successful page |
+| `truto capabilities`, `truto accounts tools` | Discover resources, methods and schemas | Every plan | 0 (reads Truto's catalog, not the app) |
+
+Do not loop a failing command: fix the cause first. Free allows 25,000 calls a month: warn the person before you export or loop over a large resource. What counts, plans and limit errors: [Plans and Billing](../../truto/references/plans-and-billing.md). See also [Plan and rate-limit errors](#plan-and-rate-limit-errors) below.
 
 ## The discovery-first contract
 
-Every data-plane command (`unified`, `proxy`, `custom`, `export`, `diff`, `batch`) accepts arguments — model, resource, method — that are **specific to the integration the account is connected to**. HubSpot exposes `contacts`/`companies`/`deals`; Bigcommerce exposes `products`/`orders`/`customers`; ServiceNow exposes `incident`/`change_request`/`problem`. There is no universal list. The capabilities endpoint is the source of truth, and you must consult it before constructing the call.
+Every data-plane command (`unified`, `proxy`, `custom`, `export`, `diff`, `batch`) takes a model, resource and method that are **specific to the integration the account is connected to**. HubSpot exposes `contacts`/`companies`/`deals`; Bigcommerce exposes `products`/`orders`/`customers`; ServiceNow exposes `incident`/`change_request`/`problem`. There is no universal list. The capabilities endpoint is the source of truth. Consult it before you build the call.
 
 ```mermaid
 flowchart TD
@@ -183,7 +196,7 @@ Real captured response, trimmed for readability (Bigcommerce account, `--resourc
 | `auth.formats`, `auth.fields`            | Credential shape the account already uses — never invent these fields                                                                                      |
 | `account.status`                         | Must be `active`. `connecting`/`needs_reauth`/`validation_error`/`post_install_error` will fail at call time — fix the account first                       |
 | `account.is_blocked`                     | Hard stop — `truto accounts refresh-credentials <id>` or reconnect via Link before retrying                                                                |
-| `ai_readiness.ai_ready_score`            | Fraction of proxy methods with descriptions. Low scores (e.g. `0.2`) mean LLM-driven calls will be guesswork — prefer the unified API for that integration |
+| `ai_readiness.ai_ready_score`            | Fraction of proxy methods with descriptions. Low scores (e.g. `0.2`) mean agent-written calls are guesswork. Read `truto accounts tools <id>` schemas first, or use the unified API (Pro) for that integration |
 
 
 ## Copyable command templates
@@ -334,9 +347,9 @@ To paginate, copy the cursor and re-run with `-q`:
 truto unified crm contacts -a $ACCOUNT -o json -q "next_cursor=eyJpZCI6IjEwMSJ9"
 ```
 
-For full extraction across all pages, use `truto export` instead — it auto-paginates and supports streaming `ndjson` / `csv` writes.
+For all pages, use `truto export`: it auto-paginates and streams `ndjson` / `csv`. Every page it reads is a billed call, so add a filter (`-q`) when you need a subset.
 
-## Output-streaming gotchas (LLM-critical)
+## Output-streaming gotchas
 
 Three patterns silently produce wrong results — read these before piping any data-plane command.
 
@@ -371,7 +384,7 @@ Default to **redirect-to-file or `-o ndjson`** for any data-plane command whose 
 
 ### 2. Default `-o table` silently truncates
 
-`table` is for humans. It will quietly chop IDs, URLs, JSON/HTML bodies, and webhook payloads to fit the terminal width — without any indicator that the value continues. Never script against `table` output. For an LLM workflow, **always** pass `-o json` or `-o ndjson` (and apply the streaming fix above).
+`table` is for humans. It will quietly chop IDs, URLs, JSON/HTML bodies, and webhook payloads to fit the terminal width — without any indicator that the value continues. Never script against `table` output. For an agent workflow, **always** pass `-o json` or `-o ndjson` (and apply the streaming fix above).
 
 ### 3. `wc -l` / `head -n` on un-redirected `-o json` is meaningless
 
@@ -408,7 +421,7 @@ Two possible causes:
 1. **Default `--has-description` filter excluded everything.** Re-run with `--no-has-description` to include proxy methods that lack documentation (the integration may not have descriptions yet — visible in `ai_readiness.proxy_methods_with_descriptions`).
 2. **Table renderer mismatch.** The `capabilities` table renders zero rows even when JSON has data. Always use `-o json` for capabilities; trust the JSON shape over the table.
 
-### Unified call works but returns weird-shaped data
+### Unified call works but returns an unexpected shape
 
 Check `unified[].env_overridden` for that resource. If `true`, this environment has a custom mapping that may differ from the base. Inspect it with:
 
@@ -427,7 +440,30 @@ If `account.status` is anything other than `active`, or `account.is_blocked` is 
 truto accounts refresh-credentials $ACCOUNT
 ```
 
-If that doesn't work, the user needs to reconnect through Truto Link.
+If that does not work, the customer must reconnect through the Connect UI (Truto Link). For `needs_reauth`, fix the cause at the app first, then `truto accounts update <id> --status active`. Truto refreshes OAuth tokens by itself 1 to 3 minutes before they expire, so a manual refresh is only for a stuck account.
+
+### Plan and rate-limit errors
+
+Each plan-limit body has `truto_error_code` and a message with the fix. Never retry a 402. Stop, tell the person, and apply the fix. A 429 with a `truto_error_code` waits for `resets_at` or needs the fix, except `plan_api_rate_limit` and `plan_concurrent_sync_runs`, which clear after `Retry-After`.
+
+| Status, `truto_error_code` | Meaning | Next action |
+| --- | --- | --- |
+| 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used (counted hourly, so a team can pass it by a little) | Stop. The person adds a card (Settings > Billing), or you wait for `resets_at` (UTC month) |
+| 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting, not at `link-tokens create`) | Delete one (`truto accounts delete <id>`) or add a card |
+| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
+| 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. Never resets | Add a card, or use your own OAuth app |
+| 402 `unified_add_on_required` | `unified` after the trial, without Pro | Use `truto proxy` with the native resource, or turn on Pro |
+| 402 `add_on_required` | Another Pro feature without Pro | Turn on Pro |
+| 429 `spend_limit_reached` | The team's hard spend limit | Raise it in Settings > Billing |
+| 402 `truto_app_balance_empty`, `billing_restricted` | Payment failed or unpaid 14 days | The person updates the card |
+| 429 with `Retry-After`, no `truto_is_remote_error` | Truto rate limit: 100 requests/1 s and 500/10 s per API token, 50/10 s per integrated account, 2,000/10 s per IP | Wait `Retry-After` seconds, then slow the loop. Do not run parallel loops on one account |
+| 429 with `truto_is_remote_error: true` | The app's own rate limit. Headers `ratelimit-limit`, `ratelimit-remaining`, `ratelimit-reset` show its state when the integration reads them | Wait `Retry-After`, then retry. "Overloaded" 429s have `Retry-After` of 30 to 90 s |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
+| 429 `plan_daily_limit`, `plan_concurrent_sync_runs` | Daily cap on sync runs, workflow runs, daemon job runs or webhook deliveries; too many sync runs at once | Wait for `resets_at` (00:00 UTC), or `Retry-After` (60) |
+| 400 `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`). Does not reset | Delete one, or contact support@truto.one |
+| 503 `free_plan_limits_unavailable` | Truto cannot check Free limits now | Retry after 60 s |
+
+Use `-v` to see the headers. The full table is in [Plans and Billing](../../truto/references/plans-and-billing.md).
 
 ## `jq` recipes against capabilities
 
@@ -453,7 +489,7 @@ truto capabilities $ACCOUNT -o json | jq -r '.auth.fields[] | "\(.name)\t\(.labe
 truto capabilities $ACCOUNT -o json | jq '.ai_readiness'
 ```
 
-These are designed to be the first commands an LLM agent runs after `accounts list` — they collapse the full capabilities payload to just the strings you need to construct the next command.
+Run these first after `accounts list`. They reduce the capabilities payload to the strings you need for the next command.
 
 ## `jq` recipes for finding the right account
 

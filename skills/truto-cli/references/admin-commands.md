@@ -2,6 +2,8 @@
 
 All admin commands follow the pattern `truto <resource> <operation> [args] [options]`. Most support the standard CRUD operations: `list`, `get`, `create`, `update`, `delete`.
 
+Admin commands call Truto's own API, not the customer's app, so they are not billed API calls. They are rate limited: 100 requests/1 s and 500/10 s per API token. On a 429, wait `Retry-After` seconds. Plan gates are noted per resource below; plans and limit errors are in [Plans and Billing](../../truto/references/plans-and-billing.md). A 402 `add_on_required` means the resource needs the Pro add-on: tell the person, do not retry.
+
 ## Shared CRUD Flags
 
 These flags are available across all resource commands:
@@ -23,7 +25,7 @@ These flags are available across all resource commands:
 
 ### Integrations (`truto integrations`)
 
-Integration definitions — third-party app connectors. **Full CRUD.**
+Integration definitions: the connectors (1,500+ in the catalog). Create one only when the app is missing from the catalog. To build one from API docs, use `truto integrations build` (free on every plan; see the **truto-integrations-build** skill). To request one, Truto builds it in 48 hours. **Full CRUD.**
 
 ```bash
 truto integrations list
@@ -77,7 +79,7 @@ For artifact-based integration/mapping work, optional prepared execution and exp
 
 ### Integrated Accounts (`truto accounts`)
 
-Live tenant connections to integrations. **Full CRUD.**
+Live customer connections to integrations (also called connections). **Full CRUD.** A connection is free; Free allows up to 25 active connections (402 `free_plan_connection_limit` above that, checked when the end user finishes connecting or on `POST /integrated-account`: delete one with `truto accounts delete <id>`, or the person adds a card). Customers normally connect through the Connect UI (`link-tokens`), not `accounts create`.
 
 > The CLI command is `accounts` for brevity. `integrated-accounts`, `integrated-account`, and `account` all work as aliases.
 
@@ -138,7 +140,7 @@ truto accounts refresh-credentials <id>
 truto accounts create-token <id>
 truto accounts create-token <id> -o json
 
-# List available tools/methods for an account (best discovery command for LLM agents)
+# List available tools/methods with full JSON Schemas for one account (use `truto capabilities` first)
 truto accounts tools <id>
 truto accounts tools <id> --methods list,get --tags contacts,deals
 ```
@@ -205,7 +207,7 @@ Exactly one of `tenant_id` or `ids` must be supplied. `tenant_id` deletes up to 
 
 ### Environments (`truto environments`)
 
-Isolated scopes within a team. **List, get, update only** (create/delete requires dashboard).
+Isolated scopes within a team (Free and Pay as you go: 3 environments, more on request with Pro, Enterprise: unlimited). **List, get, update only** (create/delete requires dashboard).
 
 ```bash
 truto environments list
@@ -271,13 +273,52 @@ truto environment-integrations override-webhook <id> \
   --signature-verification '{"format":"hmac","config":{"algorithm":"sha256","parts":["$body"],"secret":"{{context.webhook_secret}}","compare_with":"$header.x-signature"}}'
 ```
 
-`--handle-verification` and `--payload-transform` take JSONata evaluated against the inbound payload (`body`, `raw_body`, `headers`, `query_params`, `context`). `payload_transform` runs first and its result replaces that payload. `handle_verification` must return an object whose `type` is `verify`, `payload`, or `meta`; any other result skips signature verification.
+`--handle-verification` and `--payload-transform` take JSONata evaluated against the inbound payload (`body`, `raw_body`, `headers`, `query_params`, `context`). `payload_transform` runs first and its result replaces that payload. `handle_verification` must return an object whose `type` is `verify`, `payload`, or `meta`. On a `POST`, `null` or nothing fails the request, and an object with no `type` (or another one) is acknowledged without being processed on the per-account webhook URL but signature-checked and processed on the installed-integration URL. It also runs on a vendor's `GET` check of the URL (Meta's `hub.challenge`): only a `verify` answer is sent back, and a `GET` can't change the account.
+
+#### Rotate a secret (`rotate-secret`)
+
+Use it for "rotate my SharePoint secret" and similar requests. It finds the install by integration name in the signed-in environment and changes one secret, keeping the rest of the override, client ids included. With no `--secret` (CLI 1.0.52 and later) it rotates the client secret: it sets the new secret on every credential method whose client id is the team's own (`oauth2`, `oauth`, `keka_oauth`, `oauth2_client_credentials`, or a legacy single credential). Connected accounts use the new secret from their next token refresh; they don't reconnect.
+
+From CLI 1.0.53, `--secret <name>` picks any secret the install holds. Truto lists the names (never the values), so a kind added later works with no CLI update:
+
+| `--secret` | What it sets | Notes |
+| --- | --- | --- |
+| `client_secret` | `credentials.<method>.config.client.secret` | The default. `--client-id` sets a new client id with it |
+| `jwt_private_key` | `credentials.<method>.config.signing.key` | Several lines: `--secret-file` or `--secret-stdin`. `--signing-id` sets a new key id with it |
+| `aws_secret_access_key` | `credentials.<method>.config.signing.secret_access_key` | Needs `--access-key-id`: AWS issues them as a pair |
+| `aws_session_token` | `credentials.<method>.config.signing.session_token` | With a new `--access-key-id`, rotate `aws_secret_access_key` first: the command refuses, because Truto would clear the stored secret access key |
+| `webhook_secret`, `webhook_password` | `webhook.signature_verification.config.secret` / `.password` | |
+| `env:<NAME>` | the secret environment variable `<NAME>` | |
+
+```bash
+truto environment-integrations rotate-secret sharepoint --dry-run     # what would change; asks for nothing
+truto environment-integrations rotate-secret sharepoint               # client secret, hidden prompt
+pbpaste | truto environment-integrations rotate-secret sharepoint --secret-stdin
+truto environment-integrations rotate-secret sharepoint --method oauth2   # one method only
+truto environment-integrations rotate-secret sharepoint --environment-integration-id <id>
+truto environment-integrations rotate-secret acme --secret webhook_secret
+truto environment-integrations rotate-secret acme --secret jwt_private_key --secret-file key.pem
+truto environment-integrations rotate-secret acme --secret aws_secret_access_key --access-key-id <id>
+truto integrations rotate-secret acme --secret client_secret          # an integration your team owns
+```
+
+- **Never take the secret in chat.** Run `--dry-run` yourself to confirm the install and the fields it would change. Then give the person the exact command to run in their own terminal (it asks with hidden input), or to pipe the secret from a file or the clipboard into `--secret-stdin`, or to read it with `--secret-file <path>`. A secret pasted into chat stays in your transcript.
+- The secret is never an argument: `--secret` takes a field name, a value there is refused without being echoed, and the command never prints the secret, also with `--verbose` or `-o json`.
+- With no `--secret` and no own OAuth app, the command asks which secret to rotate; with no terminal it refuses and lists the secret fields that are set (name, method, paired id; never a value). Pass one with `--secret`.
+- A method whose client id or access key id is a placeholder (`{{client_id}}`), empty or `dummy` is skipped and listed. With no method left, rotating the client secret refuses ("no OAuth app of your own"): set an own app first.
+- Methods with different client ids are different apps: the command refuses until `--method <name>` picks one.
+- A new client id or access key id belongs to a new app, so Truto drops that app's other secrets you leave out. The command warns and names them; rotate each one next.
+- More than one install of the name (a `truto login` profile can see several environments) is refused with each id and its environment; pick one with `--environment-integration-id`.
+- No secret may start or end with a space. A client, AWS or webhook secret must be printable ASCII. A JWT private key may also have line breaks, and it can't be typed at the prompt. A secret environment variable may hold any character but a control character. The mask `********` is always refused, because sent back it keeps the old secret.
+- An older Truto server can't list secret fields: there the command rotates the client secret only, as CLI 1.0.52 did, and refuses every other name.
+- `truto integrations rotate-secret` changes the base config of an integration your team owns. Installs that set their own value keep it.
+- Tell the person to keep the old secret active at the provider for about 10 minutes, then delete it.
 
 For end-to-end workflows (when to override what, JSONata scope per surface, debugging tips), see the [Customizing Integrations](../../truto/references/customizing-integrations.md) reference in the `truto` skill.
 
 ### API Tokens (`truto api-tokens`)
 
-Environment-scoped Bearer credentials. **List and get only** (create/delete via dashboard).
+Environment-scoped Bearer credentials. **List and get only** (create/delete via dashboard). Each token is rate limited to 100 requests/1 s and 500/10 s.
 
 ```bash
 truto api-tokens list
@@ -293,7 +334,7 @@ truto api-tokens get <id>
 
 ### Sync Jobs (`truto sync-jobs`)
 
-Declarative data-sync pipeline definitions. **Full CRUD.**
+Declarative data-sync pipeline definitions. **Full CRUD.** Sync jobs work on every plan. Each request a run sends to the app that gets a 2xx is a billed API call, and every page counts, so a run over a large resource can use a lot of the 25,000 monthly Free calls. A plan can cap daily sync runs (429 `plan_daily_limit`: wait for the next UTC day) and concurrent runs (429 `plan_concurrent_sync_runs`: wait for running syncs to end). Writing synced data to your own datastore needs the Pro add-on.
 
 ```bash
 truto sync-jobs list
@@ -310,7 +351,7 @@ truto sync-jobs delete <id>
 
 ### Sync Job Runs (`truto sync-job-runs`)
 
-Pipeline execution records. **List, get, create, delete** (no update).
+Pipeline execution records. **List, get, create, delete** (no update). `create` starts a run and spends calls.
 
 ```bash
 truto sync-job-runs list --sync_job_id <id>
@@ -400,7 +441,7 @@ truto workflow-runs delete <id>
 
 ### Webhooks (`truto webhooks`)
 
-Outbound event delivery to your URLs. **Full CRUD.**
+Outbound event delivery to your URLs. **Full CRUD.** Record and unified webhook events are free. An event about Truto's own objects (accounts, sync runs) is one billed call when delivered. Inbound webhooks from apps are always accepted and never billed. A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`.
 
 ```bash
 truto webhooks list
@@ -451,7 +492,7 @@ For workflows that string these together (when to override at base vs. environme
 
 ### Unified Models (`truto unified-models`)
 
-Cross-integration resource schema definitions. **Full CRUD.**
+Your own unified model definitions (Pro add-on; without it, 402 `add_on_required`). The 29 pre-built unified APIs need no setup. **Full CRUD.**
 
 ```bash
 truto unified-models list
@@ -536,7 +577,7 @@ truto env-unified-model-mappings delete <id>
 
 ### MCP Tokens (`truto mcp-tokens`)
 
-Scoped to an integrated account. Unlike other resources, the account ID is a **positional argument**.
+Scoped to an integrated account. Unlike other resources, the account ID is a **positional argument**. Each token is one MCP server for that connected account, scoped by method and tag and with an optional expiry, usable from Claude, ChatGPT and Cursor. MCP works on every plan. Every tool call the agent makes is billed like a proxy call (one call per successful request to the app; Truto stores no data). Give the agent the narrowest scope: `"methods":["read"]` for read-only agents.
 
 ```bash
 truto mcp-tokens list <account-id>
@@ -553,7 +594,7 @@ truto mcp-tokens delete <account-id> <token-id> [-f]
 
 ### Datastores (`truto datastores`)
 
-External storage connections: S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone. **Full CRUD.**
+External storage connections: S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone. Sync jobs write to them. Datastores need the Pro add-on (402 `add_on_required` without it). **Full CRUD.**
 
 ```bash
 truto datastores list
@@ -623,7 +664,7 @@ truto daemon-job-triggers delete <id>
 
 ### Gates (`truto gates`)
 
-Static IP egress proxies for API calls. **Full CRUD.**
+Static IP egress proxies, for apps that allowlist IP addresses. **Full CRUD.** Creating a gate needs the Pro add-on after the 30-day trial (402 `add_on_required`, feature `static_gates`; see [Plans and Billing](../../truto/references/plans-and-billing.md)). A gate is your own proxy host. Truto's own static IPs (on Pay as you go) are a separate thing: ask support@truto.one to add them.
 
 > CLI command is `gates`, not `static-gates`. API path is `static-gate`.
 
@@ -658,7 +699,7 @@ truto docs delete <id>
 
 ### Link Tokens (`truto link-tokens`)
 
-Short-lived tokens for Truto Link connect flows. **Create only.**
+Short-lived tokens for Truto Link connect flows (the Connect UI where customers link their accounts). **Create only.** `POST /link-token` is exempt from the per-token rate limit. Connection limits are not checked at mint; they show when the end user finishes connecting. Until the team is verified, end users see "Truto has not verified <team>" on the connect screen (a team admin adds a card in Settings > Billing).
 
 ```bash
 truto link-tokens create -b '{"tenant_id":"..."}'
@@ -679,7 +720,7 @@ truto users get <id>
 
 ### Team (`truto team`)
 
-View and update team settings. **Get and update only.**
+View and update team settings. **Get and update only.** `truto team get -o json` shows `is_verified`; `truto whoami -o json` shows `team_verified` (CLI 1.0.50+). An unverified team shows the "not verified" screen to end users and cannot remove Truto branding, even with Pro. Verify by adding a card in the dashboard (Settings > Billing), or ask support@truto.one. The CLI cannot add a card.
 
 ```bash
 truto team get

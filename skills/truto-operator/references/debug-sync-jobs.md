@@ -26,6 +26,10 @@ Before anything else, `GET /sync-job/{id}` and read **`default_runtime_version`*
 - **where it stopped** — which resource, how far it got (`resource_stats`);
 - the **root-cause class** — auth, mapping, rate-limit, upstream, or downstream **delivery** (an empty destination is often not a sync bug at all).
 
+## What a sync run costs
+
+A sync run is not one call. Each request it sends to the app that the app answers with a 2xx is 1 API call, and every successful page counts. A full re-sync of a large account can use thousands of calls. On a Free team (25,000 calls a month), warn the person before you start or force a full re-sync. Plan facts: [Plans and Billing](../../truto/references/plans-and-billing.md).
+
 ## Run states
 
 A run is one of six states. Two of them (`running`, `rate_limited`) are *in progress* and generally resolve on their own.
@@ -53,6 +57,9 @@ A run is one of six states. Two of them (`running`, `rate_limited`) are *in prog
 | `failed` with `integrated_account_needs_reauth` in the logs | Auth | [P6](./diagnose-integrated-account.md) |
 | `failed` with a mapping/transform error | Mapping | [P3](./debug-unified-api.md) |
 | `failed` with an upstream `5xx` / provider error | Upstream | Retry policy per the [Error model](./error-and-evidence-model.md#retry-rule); treat as flaky provider |
+| Run refused or skipped with `429` `plan_daily_limit` or `plan_concurrent_sync_runs` | Plan cap on sync runs (daily count, or runs at once) | Wait for `resets_at` (next 00:00 UTC) or for running syncs to finish; a skipped scheduled run is not retried, the next schedule fires as normal. Ask `support@truto.one` to raise a cap |
+| Run refused or skipped with `429` `free_plan_call_limit` or `spend_limit_reached` | The team's calls or spend limit stopped it | Tell the person: add a card, or raise the limit in Settings > Billing. Do not re-run in a loop |
+| `POST /datastore` refused with `402` `add_on_required` | Creating a datastore needs the Pro add-on (feature `datastores`) | Turn on Pro, or use a webhook destination |
 | `rate_limited` | Rate limit | **No action** — confirm `retry_after`, explain it resumes itself |
 | `running` and flat (`resource_stats` not advancing) **past 5 minutes** | Genuinely stuck | Surface it for escalation — see [Stuck runs](#stuck-runs-are-a-platform-concern) |
 | `completed` but the destination got nothing | Delivery, not sync | [Which destination?](#when-completed-but-the-destination-is-empty) — webhook → P5; datastore/SuperQuery → datastore checks |
@@ -83,7 +90,7 @@ Recovering a genuinely-stuck run is a **platform/admin** matter, not an assistan
 
 ## Anti-patterns
 
-- Reflexively restarting, or forcing a full re-sync (`ignore_previous_run: true` on V1–V3; deleting the run state on V4) — that **forces a full, expensive re-sync** by discarding the incremental cursor. Only do it with a clear reason and the user's approval ([P1](./safe-admin-changes.md)).
+- Reflexively restarting, or forcing a full re-sync (`ignore_previous_run: true` on V1–V3; deleting the run state on V4) — that **forces a full re-sync, which spends many API calls,** by discarding the incremental cursor. Only do it with a clear reason and the user's approval ([P1](./safe-admin-changes.md)).
 - "Fixing" a `rate_limited` run that will resume on its own.
 - Calling an empty destination a sync failure before checking webhook delivery ([P5](./debug-webhook-delivery.md)).
 - Proposing writes against a **running** job — let it finish or stop it first.

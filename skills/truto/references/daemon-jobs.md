@@ -1,6 +1,12 @@
 # Daemon Jobs
 
-Daemon jobs are background processing tasks (similar to sync jobs but for general-purpose work).
+Use a daemon job for general background work that runs on a daemon (a long-running background worker). To pull data from a customer's connected app into a webhook or datastore, use a [sync job](./sync-jobs.md) instead: it handles pagination, retries and state for you. Daemon jobs do none of that.
+
+CLI: `truto daemons`, `truto daemon-jobs list|get|create|update|delete`, `truto daemon-job-runs`, `truto daemon-job-triggers` (cron triggers).
+
+## Plan and limits
+
+The daemon job endpoints do not need Pro. Some plans cap daemon job runs per UTC day (`max_daemon_job_runs_per_day`): a new run then gets `429` `plan_daily_limit`; wait for `resets_at` (00:00 UTC) or email support@truto.one. Requests a job sends to a customer's app through Truto count as normal API calls ([what counts](./plans-and-billing.md#what-counts-as-a-call)). If a create or run call returns a plan-limit `429` or `402`, read `truto_error_code` and follow [limit errors](./plans-and-billing.md#limit-errors).
 
 ## Endpoints
 
@@ -86,5 +92,7 @@ Daemon jobs are background processing tasks (similar to sync jobs but for genera
 
 ## Gotchas
 
-- DELETE on a run does not delete the record — it sets the status to `stopped`.
-- Run `status` is always forced to `created` on POST, regardless of what you pass in the body.
+- `DELETE /daemon-job-run/:id` does not delete the record. It sets `status` to `stopped`. To stop a running job, call it.
+- `POST /daemon-job-run` always sets `status` to `created`, whatever the body says.
+- `PATCH` cannot move a run backward (`400` `daemon_job_run_status_transition`). Create a new run instead.
+- Pass `args` that match the job's `args_schema`, or the run is refused.

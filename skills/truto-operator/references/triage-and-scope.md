@@ -32,6 +32,7 @@ Stop reading the moment surface + scope + symptom are settled. You are sampling 
 | "Scheduled/bulk data didn't arrive", "the nightly sync is empty" | sync, then delivery | [P4](./debug-sync-jobs.md) first; if the run completed, [P5](./debug-webhook-delivery.md) |
 | "Our endpoint stopped getting events / webhooks" | webhook delivery | [P5](./debug-webhook-delivery.md) |
 | "Can't connect", "needs reauth", 401/403, "the connection stopped working" | account/auth | [P6](./diagnose-integrated-account.md) |
+| A `402`, or a `429` that has a `truto_error_code` (`free_plan_call_limit`, `unified_add_on_required`, `plan_daily_limit`, …) | plan limit, not a bug | [Plan-limit errors](./error-and-evidence-model.md#plan-limit-errors): tell the person the fix; do not debug further. `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After` |
 | An AI agent's MCP tool calls into Truto are failing | MCP (transport over proxy/unified) | Underlying error debugs as [P2](./debug-proxy-api.md)/[P3](./debug-unified-api.md); add `mcp` logs (`mcp_server_id`, `tool_name`). Background: `truto://skill/truto/references/mcp-tokens` |
 | Surface still genuinely unclear after the reads above | — | Ask **one** targeted question (the specific error text, or which screen/action), not a checklist |
 
@@ -50,6 +51,7 @@ Account problems hide behind everything: a "unified is broken" or "sync failed" 
 - Proposing a fix (or reaching for a `PATCH`) before the surface is even identified.
 - Running every surface check "to be safe" — capabilities + one scoped log read is usually enough to route; breadth here is wasted motion.
 - Over-collecting: pulling a month of logs to triage a "happened last night" report.
+- Debugging a `402` or a plan-limit `429` as if it were a bug. Read `truto_error_code` first.
 - Listing the global `/integration` catalog when you want what the customer has installed — use `GET /environment-integration` or `GET /integrated-account` instead.
 
 ## Reuses

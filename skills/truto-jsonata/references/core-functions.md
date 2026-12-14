@@ -18,6 +18,14 @@ The largest set of helpers — encoding, hashing, currency, lodash-style array/o
 
 ## Encoding & Cryptography
 
+### `$awsSigV4(method, url, headers, body, credentials, service, region)`
+
+Sign a request with AWS Signature Version 4. Returns a plain object of headers: the ones you passed plus `authorization`, `x-amz-date` and, when `credentials.sessionToken` is set, `x-amz-security-token`. `$merge` it over your headers. `body` must already be a string (use `$string()`). `credentials` needs `accessKeyId` and `secretAccessKey`. Async. Available in the Truto runtime; `truto jsonata eval` may run an older library that lacks it.
+
+```
+$merge([headers, $awsSigV4('POST', url, headers, $string(payload), credentials, 'execute-api', 'us-east-1')])
+```
+
 ### `$base64encode(input, urlSafe = false)`
 
 Encode a string to Base64.

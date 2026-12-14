@@ -1,8 +1,25 @@
 # Sync Jobs
 
-A **sync job** is a declarative pipeline that pulls data from one or more integrated accounts and writes it to one or more destinations (webhook URLs, datastores like S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone, or SuperQuery tables). A sync job is defined once and executed many times — each execution is a **sync job run**.
+Use a sync job when you need a customer's data copied out of their app on a schedule or on demand: to your webhook, to a datastore you own (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) or to a SuperQuery table. Truto is pass-through by default and keeps no copy of customer records, so a sync job is how you opt in to moving data. It pulls from one or more connected accounts (integrated accounts), through the same unified and Proxy APIs you call yourself, and handles pagination, retries, rate-limit back-off, large payloads and durable state. A sync job is defined once and executed many times. Each execution is a **sync job run**.
 
-> **This reference covers V4 (`default_runtime_version: 4`) — the current runtime, and what every *new* sync job should use.** Older jobs may still run on V1–V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version` first — the config shape and available node types differ by version. To operate/debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
+> **This reference covers V4 (`default_runtime_version: 4`), the current runtime. Every new sync job must use it.** Older jobs may still run on V1 to V3, which use a different, weaker resource model (a flat request/transform list, not the typed DAG below). Before you **debug or edit an existing** job, `GET /sync-job/{id}` and check its `default_runtime_version`: the config shape and node types differ by version. To operate or debug an existing job as the in-dashboard assistant, see the operator playbooks [Debug a sync job](../../truto-operator/references/debug-sync-jobs.md) and [Create / generate a sync job](../../truto-operator/references/create-sync-jobs.md).
+
+CLI: `truto sync-jobs`, `truto sync-job-runs`, `truto sync-job-triggers` (cron), `truto sync-job-run-states`, `truto sync-job-templates`.
+
+## Plan, limits and cost
+
+| Topic | What to know | If it fails |
+|---|---|---|
+| Plan | Sync jobs, runs, cron triggers and webhook destinations are on every plan, Free included. Datastore destinations need the Pro add-on ([Datastores](./datastores.md)); the 30-day trial counts. | `402` `add_on_required` on `POST /datastore`: turn Pro on in Settings > Billing, or send to a webhook destination. |
+| What counts as a call | Each request the sync sends to the customer's app that the app answers with `2xx` is one API call. A sync that lists 40 pages of contacts is 40 calls. A `loop_on` over 1,000 parents that fetches one child each is 1,000 calls. Failed requests and retries that fail are free. Writes to your webhook or datastore are not API calls. See [what counts](./plans-and-billing.md#what-counts-as-a-call). | Estimate calls before a big first sync. |
+| Free plan | 25,000 calls a month ([Plans and Billing](./plans-and-billing.md)). One big first sync can use all of it. Warn the person first. | `429` `free_plan_call_limit`: add a card in Settings > Billing (a team admin; an API token cannot), or wait for `resets_at`. |
+| Truto's Google or QuickBooks app | Weighted calls (Google) or reads (QuickBooks) are priced higher than normal calls. Free teams get 2,500 each in the first 30 days. | `429` `truto_app_call_limit`: add a card, or connect with your own OAuth app. |
+| Daily and concurrent caps | Some plans cap sync runs per UTC day and runs at the same time. | `429` `plan_daily_limit`: wait for `resets_at`, or email support@truto.one. `429` `plan_concurrent_sync_runs`: wait for running syncs to finish. A scheduled run that hits a cap is skipped, not retried; the schedule fires again next time. |
+| Same-key overlap | A second run with the same `mutex_key` while one is active. | `400` `sync_job_run_not_completed`. Not a plan limit. Wait or stop the first run. |
+| Provider rate limits | The app's own limit. The run goes to `rate_limited`, backs off and resumes on its own. | Do nothing. Do not restart it. |
+| Spend limit | A hard stop set by the team. | `429` `spend_limit_reached`: raise it in Settings > Billing. |
+
+Full list of limit errors: [Plans and Billing](./plans-and-billing.md#limit-errors).
 
 ---
 
@@ -10,12 +27,14 @@ A **sync job** is a declarative pipeline that pulls data from one or more integr
 
 | Use case | Use a sync job? | Notes |
 |----------|-----------------|-------|
-| One-off API call from your backend | No | Just call `/unified/...` or `/proxy/...` directly |
-| Streaming many records to your webhook / warehouse on a schedule | **Yes** | Sync jobs handle pagination, retries, large payloads, and durable state |
-| Incremental sync (only fetch what changed since last run) | **Yes** | Use `state_key` + `get_state` / `update_state` |
-| Fetching a deeply nested resource (e.g. all messages in all channels) | **Yes** | Use `loop_on` + dependency edges |
-| Fanning out the same data to multiple destinations (webhook + S3) | **Yes** | Multiple `destination` nodes with shared `resources_to_persist` |
-| Heavy data transformation (parquet, embeddings, joins) | **Yes** | `transform` nodes run JSONata with rich helpers |
+| One-off API call from your backend | No | Call `/unified/...` or `/proxy/...` directly |
+| React to a change as it happens | No | Use an inbound webhook and `record:*` events ([Webhooks & Notifications](./webhooks-and-notifications.md)) |
+| Start a sync when a customer connects | Yes, with a workflow | `integrated_account:active` trigger ([Workflows](./workflows.md)) |
+| Stream many records to your webhook or warehouse on a schedule | **Yes** | Handles pagination, retries, large payloads, durable state |
+| Incremental sync (only what changed since the last run) | **Yes** | `state_key` with `get_state` / `update_state` |
+| A deeply nested resource (all messages in all channels) | **Yes** | `loop_on` and dependency edges |
+| Fan the same data out to several destinations (webhook and S3) | **Yes** | Several `destination` nodes with shared `resources_to_persist` |
+| Heavy transformation (parquet, embeddings, joins) | **Yes** | `transform` nodes run JSONata with rich helpers |
 
 ---
 
@@ -307,6 +326,8 @@ There are three destination types. All share these common fields:
 The webhook receives a payload of `{ resource, records, meta, retryAfter? }`. Records persisted from a `transform` node show up under `payload.records` in the webhook handler.
 
 ##### Datastore destination
+
+Needs the Pro add-on to create the datastore ([Datastores](./datastores.md)). Without Pro, use a webhook destination.
 
 ```json
 {
@@ -653,9 +674,21 @@ curl -X POST https://api.truto.one/sync-job-run \
 | `failed` | Failed with errors |
 | `stopped` | Manually stopped |
 
+### Debug a run
+
+| Symptom | Command | Next action |
+|---|---|---|
+| Run is `failed` | `truto logs --log-type rapid_bridge --sync-job-run-id <run_id> -o json` | Read `logs` on the failing node and the provider status |
+| Run is `rate_limited` | none | Wait. It resumes on its own |
+| Run `completed` with `num_records` 0 | `GET /sync-job-run-state?state_key=<key>` | A stale cursor can skip everything: `DELETE` the cursor and run again |
+| Provider returned errors per request | `truto logs --log-type unified_proxy_api --integrated-account-id <id> -o json` | Fix the query, scope or auth; reconnect the account if it needs reauthentication |
+| `POST /sync-job-run` returned `429` or `402` | Read `truto_error_code` | See [Plan, limits and cost](#plan-limits-and-cost) |
+
+Log retention depends on the plan ([Files & Logs](./files-and-logs.md#plan-and-limits)).
+
 ### Webhook Events
 
-Sync job runs emit webhook events:
+Sync job runs emit webhook events (subscribe with [Webhooks](./webhooks-and-notifications.md); these `sync_job_run:*` events count as 1 API call each when delivered, except `record` and `record_error`):
 - `sync_job_run:created` — When a run is created
 - `sync_job_run:started` — When a run starts executing
 - `sync_job_run:updated` — When a caller changes a run's `meta`, `error_handling`, `delay_between_requests_ms` or `resource_stats` (`PATCH /sync-job-run/:id`); status changes have their own events (`started`, `rate_limited`, `completed`, `failed`, and `deleted` for a stop through `DELETE`; a stop through `PATCH` with `status: "stopped"` sends `updated`)
@@ -668,7 +701,7 @@ Sync job runs emit webhook events:
 
 ## Sync Job Cron Triggers
 
-Cron triggers schedule automatic execution on a recurring basis. Always pair them with `mutex_key` on the sync job to prevent overlapping runs.
+Cron triggers schedule automatic execution on a recurring basis. Always pair them with `mutex_key` on the sync job to prevent overlapping runs. CLI: `truto sync-job-triggers`. Every scheduled run makes real API calls to the customer's app, so a short interval multiplies calls: on Free (25,000 calls a month), a sync that costs 500 calls every 15 minutes uses the whole month's calls in about half a day (500 x 96 runs = 48,000 calls a day). Pick the longest interval that meets your need. A run skipped by a plan cap or call limit is not retried; the schedule fires again at its next time.
 
 ### Endpoints
 

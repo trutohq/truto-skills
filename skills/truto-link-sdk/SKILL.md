@@ -1,12 +1,21 @@
 ---
-name: Truto Link SDK
-description: Embed the Truto connection flow in your frontend using @truto/truto-link-sdk. Covers account connection, RapidForm, file pickers, display modes, and error handling.
-whenToUse: Frontend connection UI with @truto/truto-link-sdk — authenticate users, RapidForm, file pickers, embedding the link flow.
+name: truto-link-sdk
+description: "@truto/truto-link-sdk — add a Connect button so your customers link their own app accounts (authenticate, link token, RapidForm post-connect form, cloud file pickers, iframe/popup/same-window modes, connect error types, branding and team verification). Frontend (React, Vue, Svelte, vanilla JS); the backend mints the link token."
+whenToUse: Building the customer-facing connect flow for a SaaS product — Connect button, @truto/truto-link-sdk, link token route, authenticate(), rapidForm(), showFilePicker(), connect errors (closed, blocked, app_credentials_not_configured), "Truto has not verified" banner, white-label Connect UI.
 ---
 
 # Truto Link SDK
 
-Use this skill when embedding the Truto connection UI in a frontend application. This covers installing and using the `@truto/truto-link-sdk` npm package to let end-users connect their third-party accounts.
+Use this skill when your product needs a Connect button: your customer clicks it, signs in to their own app (HubSpot, Salesforce, Google, and the rest of the 1,500+ integrations), and Truto stores the connection (an integrated account). This covers `@truto/truto-link-sdk`, the browser package that opens the Truto connection UI.
+
+| You want | Use |
+| --- | --- |
+| A Connect button in your web app | This skill (`authenticate`) |
+| To connect a test account from the terminal | `truto link-tokens create`, see [truto-quickstart](../truto-quickstart/SKILL.md) |
+| To call the connected account from your backend | The [`truto`](../truto/SKILL.md) skill (Proxy API, unified APIs) |
+| To give an AI agent tools in the connected account | An MCP token per account, see the [`truto`](../truto/SKILL.md) skill |
+
+Connecting an account does not count as an API call, and connections are free on Pay as you go. Free allows up to 25 connections. Plan facts: [Plans and Billing](../truto/references/plans-and-billing.md).
 
 ## What is Truto Link SDK?
 
@@ -43,6 +52,8 @@ app.post("/api/truto/link-token", async (req, res) => {
   res.json({ linkToken: link_token });
 });
 ```
+
+Keep this route on your backend. `POST /link-token` is exempt from the per-token and per-session rate limits. Mint one link token per customer click, not one per page load.
 
 `tenant_id` identifies the [tenant](../truto/references/core-resources.md#tenants) — the customer / workspace this account will belong to. Any URL-path-safe string works (`user_1a2b3c`, `acme-corp`, etc.). Truto auto-creates the tenant when the account connects, or you can pre-create it via `POST /tenant` when you want `metadata` attached before the connection.
 
@@ -113,9 +124,16 @@ Opens the Truto Link UI so the end-user can select an integration and authentica
 
 **Error types** (on `err.error_type`): `invalid_token`, `invalid_integration`, `connection_error`, `app_credentials_not_configured`, `post_install_error`, `validation_error`, `rapid_form_error`
 
-`app_credentials_not_configured` means the integration cannot be connected yet — its app credentials (the customer's own OAuth app, or AWS STS signing credentials) are not configured in the environment. Nothing the end user does fixes it: in full-page mode Truto shows them who to contact, but in iframe and popup modes the dialog closes, so show your own message and route the problem to whoever administers the environment. `err.error` carries the same string.
+`app_credentials_not_configured` means the integration cannot be connected yet — its app credentials (your own OAuth app, or AWS STS signing credentials) are not configured in the environment. Nothing the end user does fixes it: in full-page mode Truto shows them who to contact, but in iframe and popup modes the dialog closes, so show your own message and route the problem to whoever administers the environment. `err.error` carries the same string.
 
 Additional properties on the Error object: `err.integration` (integration name), `err.integrated_account_id` (if the account was created before the error).
+
+### Branding, verification and plan limits on the connect screen
+
+- **Verification banner.** Until a team admin verifies the team, your customers see "Truto has not verified <team>" on the connect screen, and the team cannot remove Truto branding, even with Pro. Adding a card in Settings > Billing (https://app.truto.one/settings/billing) verifies the team. `truto whoami -o json` shows `team_verified`.
+- **Branding.** Every plan can set a logo, colors, fonts and CSS on the Connect UI. Removing Truto branding (white-label) and using your own OAuth redirect domain need the Pro add-on. A team admin turns on **Remove Truto branding** in Settings > Branding (dashboard only; `PATCH /link-ui/:id` refuses API tokens). It needs a verified team, Pro (or the 30-day trial) and a Terms link on the environment. Refusals: `402 add_on_required`, `403 team_not_verified`, `400 tos_link_required`. See [Plans and Billing](../truto/references/plans-and-billing.md).
+- **Connection limits.** Checked when the end user finishes connecting, never when the link token is minted. A new connection can be refused with `402 free_plan_connection_limit` (over 25 active connections on Free, after a 7-day grace), `402 billing_restricted` (14 days unpaid), or `400 truto_app_connection_limit` (cap on Truto's own Google or QuickBooks OAuth app). These are plan limits, not SDK bugs: the fix is a card in Settings > Billing, a deleted connection, or your own OAuth app. Do not retry in a loop.
+- **Your own OAuth app.** Use it when you want no Truto-app caps or your own consent screen. Every call on it is a normal API call. Customers still connect through the same SDK call.
 
 ### Pre-selecting Integrations
 
@@ -266,5 +284,6 @@ The frontend recipes above all call the same backend route. For Express, Next.js
 
 ## Related Skills
 
-- **Truto** skill — For writing backend API calls, handling webhooks, and the overall integration architecture
-- **Truto CLI** skill — For admin setup and debugging in the terminal
+- **[truto](../truto/SKILL.md)** — backend API calls (Proxy and unified), webhooks, MCP tokens, plans and billing
+- **[truto-cli](../truto-cli/SKILL.md)** — admin setup and debugging in the terminal (`truto link-tokens create`, `truto accounts list`)
+- **[truto-quickstart](../truto-quickstart/SKILL.md)** — first-run path for a new Truto user

@@ -1,6 +1,15 @@
 # Discovering Capabilities
 
-Resource and method names in `/unified/...`, `/proxy/...`, and `/custom/...` calls are integration-specific. The capabilities endpoint tells you exactly which routes a connected account (or an integration definition) supports — call it before building any data-access path. This is the single most effective way to keep LLM-generated integration code from hallucinating endpoints.
+Read this before you write any `/unified/...`, `/proxy/...` or `/custom/...` call. Resource and method names are integration-specific (1,500+ integrations). The capabilities endpoint tells you exactly which routes a connected account (or an integration definition) supports. This is the most effective way to keep LLM-generated integration code from inventing endpoints.
+
+The capabilities call goes to Truto, not to the app, so it does not count as an API call. It needs an API token, so it runs on every plan. Using a route it lists is another matter: routes in `unified[]` need Pro (30-day trial on Free), and without it the data call returns `402 unified_add_on_required`. Routes in `proxy[]` work on every plan. See [Plans and Billing](./plans-and-billing.md#which-plan-does-a-feature-need).
+
+| You want | Do this |
+|---|---|
+| What can this connected account do | `GET /integrated-account/{id}/capabilities` or `truto capabilities <account-uuid> -o json` |
+| What does an integration support before anyone connects | `GET /integration/{slug}/capabilities` or `truto capabilities <slug> -o json` |
+| Only proxy or only unified routes | Add `?type=proxy` or `?type=unified` |
+| One resource | Add `?resource=contacts` |
 
 ## Two endpoints, same shape
 
@@ -270,6 +279,9 @@ const supportedUnifiedModels = [...new Set(caps.unified.map(u => u.model))];
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
+| `401` or `403` | Wrong or missing API token, or the account is in another environment | Check `Authorization: Bearer $TRUTO_API_TOKEN` and `truto whoami -o json` |
+| `429` | Truto rate limit (100 requests per 1 s and 500 per 10 s per API token) | Wait `Retry-After` seconds; cache the response (see Caching) |
+| Capabilities lists a unified route but the data call returns `402 unified_add_on_required` | Unified API without Pro, after the trial | Use the `proxy[]` route for the same resource, or ask the person to turn on Pro |
 | `404 Not Found` on the capabilities URL | Wrong target shape (e.g. account UUID passed as integration slug, or vice versa) | Check the path you constructed; the account variant takes a UUID, the integration variant takes a slug or integration UUID. |
 | `proxy: []` despite the integration clearly supporting proxy | `?type=unified` filter passed (or omitted `?has_description=false` and no methods are documented) | Drop the `type` filter or pass `?has_description=false`. Re-check `ai_readiness.proxy_methods_with_descriptions`. |
 | `unified: []` for a CRM integration | The integration doesn't have a unified mapping installed for this environment | Install or override via the dashboard, or via `truto env-unified-models create -b '{"environment_id":"…","unified_model_id":"…"}'` in the CLI. |

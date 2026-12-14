@@ -1,17 +1,35 @@
 ---
 name: truto-api-conventions
-description: Truto API conventions — base URL (https://api.truto.one), Bearer auth, unified/proxy/custom URL patterns, cursor pagination, idempotency, admin filter syntax, and skill routing between `truto` (concepts + app code) and `truto-cli` (terminal). Load whenever calling, configuring, or reasoning about any api.truto.one endpoint.
-whenToUse: Truto API URL patterns, Bearer auth, pagination, idempotency keys, admin list filter syntax. Read before call_platform_api on unfamiliar endpoints.
+description: api.truto.one conventions — base URL, Bearer auth, Proxy, unified and custom URL patterns, `integrated_account_id`, capabilities discovery, cursor pagination, idempotency keys, admin filter syntax, rate limits (429), plan-limit errors (402, 429 with truto_error_code), and which skill to load next. Load before writing or running any call to api.truto.one.
+whenToUse: About to call, write code for, or debug any api.truto.one endpoint — URL shape, auth header, pagination, Idempotency-Key, filter syntax, 429 or 402 handling, which API (Proxy or unified) to use, and read before call_platform_api on an unfamiliar endpoint.
 ---
 
 # Truto API Conventions
 
 ## Skill Routing
 
-Two skills sit closest to these conventions:
+Truto is integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). Pick the skill for the job:
 
-- **Truto** skill — The reference for Truto's core concepts and APIs. Use it both to **explain** what something is (unified vs proxy vs custom API, integrated accounts, environments, tenants, webhooks, connection flows) and to **build** with it in the user's project: `fetch()` calls, webhook handlers, connection flows.
-- **Truto CLI** skill — Use when running terminal commands to set up, explore, or debug. This runs `truto` CLI commands in the shell for admin tasks, one-time data access, and troubleshooting. Nothing the CLI does belongs in the user's codebase.
+| The job | Load |
+| --- | --- |
+| Explain a concept, or write application code that calls `api.truto.one` (`fetch()` calls, webhook handlers, connection flows, MCP) | [`truto`](../truto/SKILL.md) |
+| Run terminal commands to set up, explore, export or debug. Nothing the CLI does belongs in the user's codebase | [`truto-cli`](../truto-cli/SKILL.md) |
+| Add a Connect button for customers | [`truto-link-sdk`](../truto-link-sdk/SKILL.md) |
+| First run for a new user | [`truto-quickstart`](../truto-quickstart/SKILL.md) |
+| Debug a live workspace, or make an admin change | [`truto-operator`](../truto-operator/SKILL.md) |
+| Plans, prices, limits, billing | [Plans and Billing](../truto/references/plans-and-billing.md) |
+
+## Which API: Proxy or unified
+
+| Need | Use | Plan |
+| --- | --- | --- |
+| The app's own API, any app, its native shape | Proxy API (`/proxy/...`) | Every plan |
+| One schema across apps in a category (CRM, ATS, HRIS, ...) | Unified API (`/unified/...`) | Pro add-on (30-day trial on Free); `402 unified_add_on_required` without it |
+| Your own endpoint logic on top of an integration | Custom API (`/custom/...`) | Every plan |
+
+Proxy takes the same HTTP methods as unified. Custom takes any HTTP method; the path after `/custom/` goes to the integration's custom handler.
+
+When in doubt, default to the Proxy API. Suggest unified when the person wants one schema across apps and has, or will add, Pro.
 
 ## Base URL
 
@@ -27,7 +45,9 @@ All API requests require a Bearer token in the `Authorization` header:
 Authorization: Bearer <api_token>
 ```
 
-API tokens are scoped to a single environment. When using an API token, operations that require an `environment_id` are automatically scoped to the token's environment.
+API tokens are scoped to a single environment. When using an API token, operations that require an `environment_id` are automatically scoped to the token's environment. Keep the token on your backend. Never put it in browser code.
+
+Where the token comes from: `TRUTO_API_TOKEN`, a token the person makes in the dashboard, `truto login -p <profile>` (browser approval), or `truto signup` for a new account (CLI 1.0.49 and later). `truto whoami -o json` shows which team and environment a credential resolves to. `/billing/*` endpoints answer `403` to an API token: billing is dashboard work for a team admin.
 
 ## Content-Type
 
@@ -138,6 +158,19 @@ Unified and proxy create (`POST`), update (`PATCH`), and custom-method (`POST �
 ```
 Idempotency-Key: <unique_key>
 ```
+
+## Rate limits and plan limits
+
+A `429` has two very different causes. Read `truto_error_code` first.
+
+| Response | Cause | Action |
+| --- | --- | --- |
+| `429`, no `truto_error_code`, no `truto_is_remote_error` | Truto rate limit: 100 requests / 1 s and 500 / 10 s per API token, 500 / 10 s per dashboard session, 50 / 10 s per integrated account (Unified, Proxy and Custom), 2,000 / 10 s per source IP. `POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits | Wait `Retry-After`, then retry with backoff |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). `Retry-After: 10` | Wait `Retry-After`, then retry |
+| `429` with `truto_is_remote_error: true` | The app rate-limited the call. Its state may come back in `ratelimit-limit`, `ratelimit-remaining`, `ratelimit-reset` | Honor the app's `Retry-After` |
+| `429` with `truto_error_code` (`free_plan_call_limit`, `truto_app_call_limit`, `spend_limit_reached`, `plan_daily_limit`, `plan_concurrent_sync_runs`) or `402` (`unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `truto_app_balance_empty`, `billing_restricted`) | A plan limit | A `402` is never retried. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at` or need a fix. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_concurrent_sync_runs` clears after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). Tell the person the fix. Codes and fixes: [Plans and Billing](../truto/references/plans-and-billing.md) |
+
+An API call is each request Truto sends to an app for you that the app answers with a 2xx. A unified call, MCP tool call or sync run that sends 3 requests is 3 calls. Do not loop a failing call: fix the cause first. The Free plan has 25,000 calls a month. Pay as you go has no cap: 25,000 calls free every month, then $5 per 100,000 (https://truto.one/pricing). Connections, token refreshes and inbound webhooks are free.
 
 ## Admin API Pagination
 

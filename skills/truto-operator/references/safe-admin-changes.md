@@ -42,6 +42,10 @@ Two consequences worth internalizing:
 - **Credentials are destructive, and the wrong tool anyway.** A `…/credentials` write, or a body carrying `credentials` / `config.credentials` / `override.secret_environment_variables`, is destructive — but the real fix for broken auth is almost always the **end user reconnecting**, which you can't do for them. Route auth problems to [P6](./diagnose-integrated-account.md) instead of patching tokens.
 - **A prior approval is never license for the next call.** Treat each destructive call as needing its own explicit approval; never let an earlier "yes" justify a `DELETE`, a bulk-delete, or a credential write.
 
+## Plan gates on writes
+
+Some writes need a plan feature. Without it the write answers `402 add_on_required` (datastores, log streaming destinations, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain), and creates can answer `400 plan_count_limit` over a `max_*` count. Tell the person the gate instead of retrying or choosing a different path. Pro facts: [Plans and Billing](../../truto/references/plans-and-billing.md). You call as the person's dashboard session, so `/billing/*` is reachable. Never call a `/billing/*` write (add-ons such as Pro, spend limit, top-up, portal sessions): it moves money, and the approval card shows only the method and path. Instead give the person the link https://app.truto.one/settings/billing and the exact steps from [Billing steps](../../truto/references/plans-and-billing.md#billing-steps-to-give-the-person) (for example: Add card; Add-ons > Pro; Spend limit > Save limit). A team admin's `GET /billing/summary` and `GET /billing/usage` are safe reads when you diagnose. An API token gets `403` on every `/billing/*` route.
+
 ## Choose the scope
 
 Most fixes can be made at three different blast radii. **Prefer the narrowest scope that resolves the reproduced cause.**

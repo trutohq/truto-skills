@@ -4,6 +4,8 @@
 
 Bulk export resources with auto-pagination. Supports both unified and proxy APIs.
 
+**Cost.** `export` reads every page, and each successful page is a billed API call. On Free (25,000 calls a month) a large export can use the whole quota: tell the person first, and add `-q` filters for a subset. A unified export (`crm/contacts`) needs the Pro add-on; a proxy export (`tickets`) works on every plan. On a 429, see [Plan and rate-limit errors](querying-data.md#plan-and-rate-limit-errors): wait `Retry-After`, do not restart from page 1 in a loop.
+
 ```bash
 truto export <resource> [id] -a <account-id> [-o format] [--out file]
 ```
@@ -55,7 +57,7 @@ Progress is printed to stderr: `Exported N records...` per page.
 
 ## Diff (`truto diff`)
 
-Compare two records field-by-field.
+Compare two records field-by-field. It reads each record, so it costs one billed call per record (two calls for a pair).
 
 ```bash
 truto diff <resource> <id1> [id2] -a <account-id> [--account2 <id>]
@@ -106,7 +108,7 @@ Uses the same resource path convention as `export`: slash = unified, no slash = 
 
 ## Logs (`truto logs`)
 
-Query API and automation logs.
+Query API and automation logs. Reading logs is not a billed call. Retention depends on the plan: 7 days on Free, 30 days on Pay as you go, 90 days on Pro ([Plans and Billing](../../truto/references/plans-and-billing.md)). Log streaming to Datadog, Splunk or OTLP needs Pro. Start here when a call fails and you need the request and response Truto saw.
 
 ```bash
 truto logs --log-type <type> [options]
@@ -179,7 +181,7 @@ Uses `open` on macOS, `xdg-open` on Linux, and the system default browser on Win
 
 ## Interactive Mode (`truto interactive`)
 
-A guided wizard for exploring the API without memorizing commands.
+A guided wizard for people exploring the API. Agents: do not use it (it needs a terminal and prompts).
 
 ```bash
 truto interactive
@@ -193,9 +195,9 @@ Walks you through:
 3. Enter required parameters
 4. View results
 
-**When to use:** Great for exploration, learning the API, or when you can't remember field names.
+**When to use:** a person explores in a terminal and forgot field names.
 
-**When NOT to use:** Not suitable for scripting. Doesn't expose all filtering/query options. Use the direct subcommands instead.
+**When NOT to use:** scripting, and agent work. It does not expose all filter and query options. Use the direct subcommands.
 
 ---
 
@@ -213,7 +215,7 @@ Files can only be uploaded — not listed or downloaded via the CLI.
 
 ## Context (`truto context`)
 
-Output a full CLI and platform reference as markdown. Designed for LLM agents.
+Output a full CLI and platform reference as markdown, written for coding agents. Run it when a flag or command is not in this skill, or may have changed in a newer CLI version.
 
 ```bash
 truto context            # concise reference

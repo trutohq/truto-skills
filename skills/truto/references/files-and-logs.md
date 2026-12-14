@@ -1,8 +1,48 @@
 # Files & Logs
 
+Use this page to debug what Truto sent to a customer's app and what came back (logs), and to host a public file such as a logo (files). Start with logs whenever a call, sync run, webhook or MCP tool fails. Logs are on every plan; how far back you can read depends on the plan.
+
+## Plan and limits
+
+| Plan | Log retention |
+|---|---|
+| Free | 7 days |
+| Pay as you go | 30 days |
+| Pro add-on | 90 days |
+| Enterprise | Custom |
+
+- Reading logs is not a call to a customer's app, so it does not use your monthly API calls. Plan details: [Plans and Billing](./plans-and-billing.md).
+- Entries older than the plan retention are gone. One query covers at most 1 month (90 days for `audit`); split longer ranges.
+- Streaming logs to your own Datadog, Splunk or OTLP backend, and keeping them longer, is a Pro feature: see [Log streaming](#log-streaming).
+- Dashboard sessions and API tokens have rate limits. A `429` carries `Retry-After`; wait that long. See [Rate limits](https://truto.one/docs/api-reference/overview/rate-limits/).
+
+## Which log type for which problem
+
+| Symptom | `log_type` | Filter by | Read |
+|---|---|---|---|
+| A unified or Proxy call fails or returns wrong data | `unified_proxy_api` | `integrated_account_id`, `integration`, `request_type` | `http_status_code`, `logs`, `message` |
+| An MCP tool call fails | `mcp` | `mcp_server_id`, `tool_name`, `integrated_account_id` | `tool_name`, `http_status_code`, `logs` |
+| A sync run fails or returns no records | `rapid_bridge` | `sync_job_run_id`, `sync_job_id` | `status`, `num_records`, `logs` |
+| A cron sync did not start | `sync_job_cron_trigger` | `environment_id` | `entity_id`, `logs` |
+| Your webhook endpoint got nothing | `webhook` | `webhook_id`, `event` | `webhook_endpoint_status` |
+| Who changed a setting, or a sign-in failed | `audit` | `team_id` (required) | `audit_action`, `audit_actor_name` |
+
+CLI for all but `audit`:
+
+```bash
+truto logs --log-type unified_proxy_api --integrated-account-id <id> --start 2026-01-01T00:00:00Z --limit 50 -o json
+truto logs --log-type rapid_bridge --sync-job-run-id <id> --all -o json
+```
+
+`--all` follows `next_cursor` through up to 100 pages and prints one array. Other flags: `--end`, `--integration`, `--webhook-id`, `--mcp-server-id`, `--event`, `--sync-job-id`, `--next-cursor`. For `audit`, call `GET /log` directly.
+
+A provider `429` shows as `http_status_code: 429` in `unified_proxy_api`. A provider rate limit is not Truto's own limit: check `truto_is_remote_error` on the response ([Plans and Billing](./plans-and-billing.md#limit-errors)).
+
 ## Files
 
-Upload files to Truto's public file storage.
+Upload files to Truto's public file storage. Use it for assets you need at a public URL, such as a logo for a custom integration or a branded Connect UI. CLI: `truto files upload <path>`.
+
+Anything you upload is public to anyone with the URL. Do not upload customer data or secrets.
 
 ### Endpoint
 
@@ -33,7 +73,7 @@ The file is stored at a stable public URL. There are no list, get, or delete end
 
 ## Logs
 
-Query API and operation logs.
+Query API and operation logs. CLI: `truto logs`.
 
 ### Endpoint
 
@@ -212,5 +252,11 @@ An entry has **only** these fields (an allowlist, the same in `GET /log`, the da
 - Optional fields: `audit_detail` (a short qualifier such as the sign-in method or the start of a post-install error), `audit_target_version`, `audit_via` (`assistant` or `platform_mcp`), `audit_staff_name`, `user_id` and `api_token_id` (absent on a Truto staff member's own rows; on an impersonation row `user_id` is the member staff acted as).
 - Reads, Unified/Proxy/Custom API calls, per-account MCP calls and inbound integration webhooks are **not** in the audit log, nor is a sign-in attempt for an email with no account.
 - To keep entries past 90 days, add `audit` to an observability destination's `config.log_types`. A destination with no `log_types` does not receive `audit`. Only a team admin with a dashboard session can create, edit or delete a destination that lists `audit` (`403` for members and API tokens). Audit fields go only to `audit` destinations. A destination taking `api` gets an API-token (or end-user / Platform MCP OAuth) request as its ordinary API row with no `audit_*` field, as before the audit log; dashboard-session changes never reach it.
+
+### Log streaming
+
+Use an observability destination to send logs to your own system (Datadog, Splunk HEC, Sentinel, OTLP, Elasticsearch or S3) and keep them past the plan retention. It is part of the Pro add-on: `POST /observability-destination` without Pro, after the 30-day trial, returns `402` `add_on_required` (`feature: observability_destinations`). Fix: a team admin turns Pro on in Settings > Billing ([Plans and Billing](./plans-and-billing.md)). Until then, poll `GET /log` and store what you need.
+
+CLI: `truto observability-destinations list|get|create|update|delete` (`create --type <type> --name <name> --config '<json>' --secrets '<json>'`).
 
 > Most fields on log entries are optional. Empty fields are stripped before storage, so any field documented above may be missing for a given entry.

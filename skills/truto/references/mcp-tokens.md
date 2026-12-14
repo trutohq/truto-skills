@@ -1,8 +1,18 @@
 # MCP Tokens
 
-MCP tokens authenticate access to Truto's [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server. Each token is scoped to a single integrated account and can be further restricted to specific tools using method and tag filters.
+Use an MCP token to give an AI agent (Claude, ChatGPT, Cursor or any MCP client) access to one customer's connected account. Each connected account gets its own MCP server. The token is scoped to that one integrated account and can be limited to specific tools by method and tag, with an optional expiry. Data passes through; Truto stores none of it.
 
 Unlike API tokens, MCP tokens are embedded in the URL path rather than sent as a header.
+
+| You want | Use |
+|---|---|
+| Your product's agent acts in one customer's app | An MCP token for that integrated account (this file) |
+| An agent that administers your Truto team (integrations, accounts, mappings) | The Platform MCP at `https://api.truto.one/platform/mcp`, not an MCP token |
+| Your backend calls apps directly | An API token and the [Proxy API](./proxy-and-custom-api.md) |
+
+**Plan and calls.** MCP servers are on every plan, including Free. Every tool call that Truto sends to the app and the app answers with 2xx is one API call (a tool call that sends 3 requests is 3 calls). Do not loop a failing tool call: fix the cause first. Free plan: 25,000 calls a month. When a limit is hit, the tool call fails with the plan-limit error: see [Plans and Billing](./plans-and-billing.md#limit-errors). Per integrated account, Truto allows 50 requests per 10 s; a `429` carries `Retry-After`. Calls with `truto_is_remote_error: true` mean the app rate-limited the call.
+
+**Agent tips.** Give each agent the smallest scope: `methods: ["read"]` first, add `write` only when needed, and set `expires_at` for short-lived agents. For apps with many tools, use `tool_exposure: "discovery"` so the agent does not load every schema.
 
 ## Usage
 
@@ -164,6 +174,7 @@ Integrations declare tags on `config.tool_tags`:
 
 ## Gotchas
 
+- Treat the MCP URL like a secret: anyone who has it can call the allowed tools. If it leaks, `DELETE /integrated-account/:id/mcp/:tokenId` and create a new one. Set `require_api_token_auth: true` for a second layer.
 - Expired tokens are automatically deleted.
 - Setting `expires_at` to `null` on a PATCH clears the expiration (token lives indefinitely until manual delete).
 - PATCH without `config` skips tool validation — only name/expiry updates are applied.

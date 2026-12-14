@@ -1,8 +1,21 @@
 # Integrated Account Context
 
-The `context` field on an integrated account is a free-form JSON object that holds everything Truto needs to make API calls on behalf of that connection — credentials, instance-specific configuration, and any custom data you or post-install steps provide.
+Read this when you must store or read per-customer data on a connection (an integrated account): a subdomain, an org ID, a custom value for a mapping or sync job, or a credential update. The `context` field on an integrated account is a free-form JSON object. It holds everything Truto needs to call the app for that one customer: credentials, instance settings, and any custom data you or post-install steps add. It is plain JSON. Credentials in it are AES-256 encrypted at rest, or kept in your own key store on Pro.
 
-Every unified API call, proxy API call, custom API call, sync job, and workflow has access to the integrated account's context. It is the primary mechanism for parameterizing how Truto talks to a specific connected instance of a third-party tool.
+Every unified API call, proxy API call, custom API call, sync job, workflow and MCP tool call has access to the integrated account's context. It is the primary mechanism for parameterizing how Truto talks to a specific connected instance of a third-party tool.
+
+| You want | Do this |
+|---|---|
+| Pre-fill a value the customer would type (a subdomain) | Pass `context` in `POST /link-token` ([§1](#1-link-token-context)) |
+| Add or change custom data on a live account | `PATCH /integrated-account/:id` with the **complete** `context` ([§5](#5-api-updates)) |
+| Rotate an API key | `PATCH /integrated-account/:id/credentials` |
+| Reconnect an expired account without losing data | `persist_previous_context: true` on the link token ([Context and Reconnection](#context-and-reconnection)) |
+| Change HTTP behavior for one account | `integration_override`, not `context` ([Context vs Integration Override](#context-vs-integration-override)) |
+| One value shared by every account of an integration | `environment_variables` via the environment integration override |
+
+**Plan and limits.** Context works on every plan. Reading and writing context does not call the app, so it is not an API call. Link tokens (`POST /link-token`) and connecting an account are never counted either, and `POST /link-token` is exempt from the per-token rate limit. A connection is free. Free allows up to 25 connections (`402` `free_plan_connection_limit` when over, after a 7-day grace); Pay as you go has no connection cap. Keeping your own credentials in your own key store is a Pro feature (`402` `add_on_required` without Pro). See [Plans and Billing](./plans-and-billing.md). Per integrated account, Truto allows 50 calls per 10 s.
+
+Never log or echo `context`. Credentials are stripped from API responses and webhooks, but custom keys you add are returned as you stored them: do not put secrets in custom keys.
 
 ## What Context Contains
 
@@ -376,7 +389,7 @@ When integrated account events fire (`integrated_account:created`, `integrated_a
 The following are always stripped from webhook payloads:
 - All protected context fields (tokens, keys, passwords)
 - `environment_variables`
-- Secret columns (`context_secret`, `integration_override_secret`)
+- Stored credential values and the account's secret override values
 
 ## Context vs Integration Override
 
