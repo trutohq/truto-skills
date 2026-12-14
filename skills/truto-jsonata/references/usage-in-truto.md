@@ -263,7 +263,7 @@ When an integration call fails, Truto runs `error_mapping` to produce a unified 
 
 **Top-level scope:** `headers`, `error` (the parsed error body, or `{ data, headers }` when the integration's `error_expression` raised the error), `body`, `query`, `rawQuery`, `context`, `before`, `id`.
 
-Truto reads `status`, `message`, `metadata` and `response` off the result and drops any other key. `status` is used when it is a whole number from `200` to `599`, or text of one from `200` to `399`; any other status is ignored, so the error keeps the provider's status, and a provider `401` becomes `500`. Below `400` the call succeeds with `response`.
+Truto reads `status`, `message`, `metadata` and `response` off the result and drops any other key. `status` is used when it is a whole number from `200` to `599`, text of one from `200` to `399`, or three digits from `400` to `599` as text (`"403"`); any other status is ignored, so the error keeps the provider's status, a `401` included. Below `400` the call succeeds with `response`.
 
 **Example — Salesforce error array:**
 
@@ -475,9 +475,9 @@ PATCH /environment-integration/:id
 
 ### `error_expression` — detect HTTP errors
 
-Runs on every response. Return nothing (`null` or `undefined`) for a success, and an object `{ "status": <number>, "message": <text> }` for an error. `status` is a whole number from `400` to `599` (or from `200` to `399`, other than `204`, `205` and `304`, with a `result`, to turn the error into a success). Truto also reads text of such a number from `200` to `399`, and the name of an HTTP status from `400` to `599` with only the first letter's case free (`"Unauthorized"` is `401`), so a `$mapValues` that passes a provider message `"Unauthorized"` through answers `401` and asks the customer to reconnect.
+Runs on every response. Return nothing (`null` or `undefined`) for a success, and an object `{ "status": <number>, "message": <text> }` for an error. `status` is a whole number from `400` to `599` (or from `200` to `399`, other than `204`, `205` and `304`, with a `result`, to turn the error into a success). Truto also reads text of such a number from `200` to `399`, three digits from `400` to `599` as text (`"403"`), and the name of an HTTP status from `400` to `599` with only the first letter's case free (`"Unauthorized"` is `401`), so a `$mapValues` that passes a provider message `"Unauthorized"` through answers `401` and asks the customer to reconnect.
 
-Return the object, not `true`. Truto can't use any other value as the status: `true`, other text, or a `$mapValues` that matched no key and gave back the provider's code. It then answers with the provider's own HTTP status (`429` when the response is rate limited), or with `500` when the provider answered `401` or below `400`, so that `401` never asks the customer to reconnect. Give unmatched codes a default: `$s := $mapValues(...); $type($s) = "number" and $s >= 400 and $s <= 599 ? $s : $$.status` behind `status >= 400`, or `: 400` for an API that answers errors with a `200`. `message` is text; a list's non-empty strings are joined with `; `, an object gives its own `message`, and anything else, or none, takes the provider's message.
+Return the object, not `true`. Truto can't use any other value as the status: `true`, other text, or a `$mapValues` that matched no key and gave back the provider's code. It then answers as it does without an expression: with the provider's own HTTP status (`429` when the response is rate limited), a `401` included, or with `500` when the provider answered below `400`. Give unmatched codes a default: `$s := $mapValues(...); $type($s) = "number" and $s >= 400 and $s <= 599 ? $s : $$.status` behind `status >= 400`, or `: 400` for an API that answers errors with a `200`. `message` is text; a list's non-empty strings are joined with `; `, an object gives its own `message`, and anything else, or none, takes the provider's message when the provider answered with an error, and `Internal server error` on a `2xx`, so an expression for a `200` error body should set `message`.
 
 **Top-level scope:** `response`, `headers`, `status`, `data`.
 
