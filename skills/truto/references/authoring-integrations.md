@@ -317,7 +317,7 @@ Example — JSONata expression that builds multiple headers from the account's c
 }
 ```
 
-The expression must return `{ url, requestOptions }` — the request to send. For the JSONata scope (`url`, `requestOptions`, `context`), see [truto-jsonata: Usage in Truto §4 — Environment integration overrides](../../truto-jsonata/references/usage-in-truto.md#4-environment-integration-overrides--auth-pagination-rate-limit-webhooks) — the same scope applies whether the expression is on the base integration or on a per-environment override.
+The expression must return `{ url, requestOptions }` — the request to send. For the JSONata scope (`url`, `requestOptions`, `context`, `bodyText`), and `$hmac` for APIs that sign each request, see [truto-jsonata: Usage in Truto §4 — Environment integration overrides](../../truto-jsonata/references/usage-in-truto.md#4-environment-integration-overrides--auth-pagination-rate-limit-webhooks) — the same scope applies whether the expression is on the base integration or on a per-environment override.
 
 ---
 

@@ -113,13 +113,56 @@ HMAC signature of `text` using `secret`.
 $sign('Hello, World!', 'SHA-256', 'mySecretKey', 'hex')
 ```
 
-Result: `'7a60d197fc6a4e91ab6f09f17d74e5a62d3a57ef6c4dc028ef2b8f38a328d2b9'`
+Result: `'90a37738924dcbbc7a2ea3bf5bcc7aa6debdf67d95d783306b2550ca2da64b2d'`
 
 ```
 $sign('The quick brown fox jumps over the lazy dog', 'SHA-512', 'anotherSecretKey', 'hex')
 ```
 
-Result: `'b9b229b20c8c1088f0d89e2324a8c8cc8e5fd1ec80d1783b00320df3e7a9b660f2d86b2f06089ee1a6b5ef35ee0d4d38de836fe4b46e4f35c9eea66c92ab3c0f'`
+Result: `'3a29b5e1cf6c3b618d536bad527b246f3cd80b8ad4f7ba57f059722d9f559893a49a35bb7fb4075795e422744c94c593b51aaa9c19636197ec6b0ebc10204708'`
+
+`$sign` uses the UTF-8 bytes of `secret` as the key. When the provider hands out the secret as base64 or hex of random bytes and its docs decode it before signing, `$sign` gives the wrong signature: use `$hmac` instead.
+
+### `$hmac(message, algorithm = 'SHA-256', key, outputFormat = 'hex')`
+
+HMAC whose key and message can be raw bytes. Only in a header authorization expression (`authorization.format: "header"`, `config.expression`); see [usage-in-truto.md](./usage-in-truto.md#authorizationconfigexpression--header-based-auth) for the full signed-request examples.
+
+- **`key`:** a string (its UTF-8 bytes, as `$sign`), `{"base64": "..."}` (standard or URL-safe alphabet, padding optional) or `{"hex": "..."}`.
+- **`message`:** the same forms, or an array of them, joined as bytes (for example a path followed by a raw digest).
+- **Algorithms:** `SHA-1`, `SHA-256`, `SHA-384`, `SHA-512`, in any case.
+- **Output formats:** `'hex'`, `'base64'`, `'base64-urlSafe'` (no padding, as `$sign`), `'base64-urlSafe-padded'` (URL-safe, padding kept).
+- **Errors:** a bad algorithm, output format, key or message part fails the call with a message that names the argument, never its value.
+
+A secret handed out as base64, signed as URL-safe base64 with its padding (Polymarket's client test vector):
+
+```
+$hmac('1000000test-sign/orders{"hash": "0x123"}', 'SHA-256', {"base64": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}, 'base64-urlSafe-padded')
+```
+
+Result: `'ZwAdJKvoYRlEKDkNMwd5BuwNNtg93kNaR_oU2HrfVvc='`
+
+A message of a path followed by the raw SHA-256 of nonce + form body (Kraken's published `API-Sign` example):
+
+```
+$hmac(
+  ['/0/private/AddOrder', {"hex": $digest('1616492376594' & 'nonce=1616492376594&ordertype=limit&pair=XBTUSD&price=37500&type=buy&volume=1.25', 'SHA-256', 'hex')}],
+  'SHA-512',
+  {"base64": "kQH5HW/8p1uGOVjbgWA7FunAmGO8lsSUXNsu3eow76sz84Q18fWxnyRzBHCd3pd5nE9qa99HAZtuZuj6F1huXg=="},
+  'base64'
+)
+```
+
+Result: `'4/dpxb3iT4tp/ZCVEwSnEsLxx0bqyhLpdfOpc6fn7OR8+UClSV5n9E6aSS8MPtnRfp32bAb0nmbRn6H8ndwLUQ=='`
+
+A hex key (RFC 4231, test case 1):
+
+```
+$hmac('Hi There', 'SHA-256', {"hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"}, 'hex')
+```
+
+Result: `'b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7'`
+
+**Checking a signature.** `truto jsonata eval` and `truto integrations lint` do not run `$hmac`: they report it as not run. That is expected; never swap it for `$sign` to make it run. Check your expression instead in one of two ways: compare its result with a signature the provider publishes in its docs (put the provider's example values in place of the request's), or make one real call through the integration and confirm the provider accepts it.
 
 ---
 

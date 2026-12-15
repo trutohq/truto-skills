@@ -118,8 +118,11 @@ The `expression` form is the most flexible — see the [JSONata scope](#jsonata-
 | `url` | The full outbound request URL string. |
 | `requestOptions` | The request options Truto is about to send (`{ method, headers, body, ... }`). |
 | `context` | The integrated account's `context` object — credentials, instance config, etc. |
+| `bodyText` | The request body exactly as it is sent (a form body's encoded text); absent for no body or a multipart or binary body. Sign this, never `$string(requestOptions.body)`. |
 
 Return value: `{ "url": ..., "requestOptions": ... }` — the request to send. Both keys are required; merge your headers into `requestOptions.headers` as in the example above.
+
+For an API that signs each request with an HMAC of its secret, use `$hmac` here: it takes a base64 or hex secret as raw bytes (`{"base64": context.api_secret}`), which `$sign` cannot. Worked examples (Coinbase Exchange, Polymarket, Kraken): [truto-jsonata: Usage in Truto](../../truto-jsonata/references/usage-in-truto.md#sign-each-request-with-a-shared-secret-hmac).
 
 After the override lands, every outbound request from that environment-integration carries the new headers.
 
