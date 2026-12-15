@@ -34,7 +34,7 @@ Each surface gets a different evaluation context (i.e. which top-level variables
 | Unified mapping override | `config.side_load.*.response_mapping` | per-item: `response`, `query`, `rawQuery`, `body` |
 | Per-account override | `unified_model_override.<model>.<resource>.<method>.<mapping>` (`response_mapping`, `query_mapping`, `request_body_mapping` only) | Same as the corresponding mapping field above. Runs beside it; its result is merged over that field's result (see §1) |
 | Env integration override | `override.error_expression` (and per-method `error_expression`) | `response`, `headers`, `status`, `data` |
-| Env integration override | `override.authorization.config.expression` (when `format: 'header'`) | `url`, `requestOptions`, `context` |
+| Env integration override | `override.authorization.config.expression` (when `format: 'header'`) | `url`, `requestOptions`, `context`, `bodyText`. Returns `{ url, requestOptions }` |
 | Env integration override | `override.pagination.config.*_expression` (when `format: 'dynamic'`) | `query`, `url`, `requestOptions` (+ `response`, `body`, `paginationValues` for cursor) |
 | Env integration override | `override.rate_limit.is_rate_limited` / `retry_after_header_expression` / `rate_limit_header_expression` | `headers`, `status` |
 | Env integration override | `override.webhook.handle_verification` / `payload_transform` | inbound webhook payload as root |
@@ -515,9 +515,18 @@ Per-resource-method `error_expression` (under `override.resources.<r>.<m>`) uses
 
 ### `authorization.config.expression` — header-based auth
 
-When `authorization.format` is `"header"`, the `config.expression` returns the headers object to attach (typically just an `Authorization` header).
+When `authorization.format` is `"header"`, `config.expression` runs before each request and returns the request to send: an object `{ "url": ..., "requestOptions": ... }`. A result without both keys fails the call. To add headers, merge them over `requestOptions.headers`.
 
-**Top-level scope:** `url`, `requestOptions`, `context`.
+**Top-level scope:**
+
+- `url` — the full request URL, as text (with its query string).
+- `requestOptions` — the fetch options: `method`, `headers`, `body`.
+- `context` — the connected account's context (its credentials and fields).
+- `bodyText` — the body exactly as it is sent: a JSON or XML body's text, or a form body's encoded text (`a=1&b=2`). Absent when there is no body, or for a multipart or binary body. Sign `bodyText`, never `$string(requestOptions.body)`: a form body is not text there.
+
+When `config.headers` is set and not empty, Truto uses it and ignores `config.expression`. So when you use an expression, put every authorization header in it, the fixed ones too.
+
+`$error()` and `$assert()` refuse the call with a `400` and your message (for example, the caller left out a value the signature needs). Any other failure is a `500`.
 
 ```json
 {
@@ -525,12 +534,70 @@ When `authorization.format` is `"header"`, the `config.expression` returns the h
     "authorization": {
       "format": "header",
       "config": {
-        "expression": "{ \"Authorization\": 'Bearer ' & context.access_token, \"X-Tenant\": context.tenant_id }"
+        "expression": "{ \"url\": url, \"requestOptions\": $merge([requestOptions, { \"headers\": $merge([requestOptions.headers, { \"Authorization\": 'Bearer ' & context.access_token, \"X-Tenant\": context.tenant_id }]) }]) }"
       }
     }
   }
 }
 ```
+
+#### Sign each request with a shared secret (HMAC)
+
+Some APIs ask for a signature of each request: an HMAC, keyed with the API secret, over a timestamp, the method, the path and the body. Use [`$hmac`](./core-functions.md#hmacmessage-algorithm--sha-256-key-outputformat--hex) for it. It takes the key as `{"base64": ...}` or `{"hex": ...}` when the provider's docs decode the secret before signing, which `$sign` cannot do. `$hmac` is only available in this expression.
+
+Read the provider's docs for the exact message: the order of the parts, the timestamp unit, whether the path carries the query string, and the output (`base64`, `hex`, URL-safe with or without padding). Then build the message from `url`, `requestOptions.method` and `bodyText`.
+
+Coinbase Exchange: base64 HMAC-SHA256 with the base64-decoded secret, over timestamp + method + path with its query + body.
+
+```jsonata
+(
+  $ts := $string($millis() / 1000);
+  $u := $parseUrl(url);
+  {
+    "url": url,
+    "requestOptions": $merge([requestOptions, {
+      "headers": $merge([requestOptions.headers, {
+        "CB-ACCESS-KEY": context.api_key,
+        "CB-ACCESS-PASSPHRASE": context.passphrase,
+        "CB-ACCESS-TIMESTAMP": $ts,
+        "CB-ACCESS-SIGN": $hmac(
+          $ts & $uppercase(requestOptions.method) & $u.pathname & $u.search & (bodyText ? bodyText : ""),
+          "SHA-256",
+          {"base64": context.api_secret},
+          "base64"
+        )
+      }])
+    }])
+  }
+)
+```
+
+Polymarket's CLOB signs the same way with two changes: the path without its query (`$parseUrl(url).pathname` alone), and the output as `"base64-urlSafe-padded"`.
+
+Kraken: base64 HMAC-SHA512 with the base64-decoded secret, over the path followed by the raw SHA-256 of nonce + form body. The caller sends the nonce in the form body (a number that grows on every call), so the expression reads it from `bodyText` and refuses a body without one.
+
+```jsonata
+(
+  $nonce := $match(bodyText, /(?:^|&)nonce=([^&]*)/).groups[0];
+  $assert($exists($nonce), "Send a nonce in the form body");
+  {
+    "url": url,
+    "requestOptions": $merge([requestOptions, {
+      "headers": $merge([requestOptions.headers, {
+        "API-Key": context.api_key,
+        "API-Sign": $hmac(
+          [$parseUrl(url).pathname, {"hex": $digest($nonce & bodyText, "SHA-256", "hex")}],
+          "SHA-512",
+          {"base64": context.api_secret},
+          "base64"
+        )
+      }])
+    }])
+  }
+)
+```
+
+`truto jsonata eval` and `truto integrations lint` do not run `$hmac` and report it as not run. Check the signature against an example the provider publishes, or with one real call (see [core-functions.md](./core-functions.md#hmacmessage-algorithm--sha-256-key-outputformat--hex)).
 
 ### `pagination` — dynamic pagination expressions
 
