@@ -106,7 +106,7 @@ See [Usage in Truto](./references/usage-in-truto.md) for the complete map with e
 | Field | Scope (top-level bindings) |
 |---|---|
 | `override.error_expression` (and per-method `error_expression` under `override.resources.<r>.<m>`) | `response`, `headers`, `status`, `data` |
-| `override.authorization.config.expression` (when `format: 'header'`) | `url`, `requestOptions`, `context` |
+| `override.authorization.config.expression` (when `format: 'header'`) | `url`, `requestOptions`, `context`, `bodyText`. Returns `{ url, requestOptions }` |
 | `override.pagination.config.get_initial_pagination_values_expression` (when `format: 'dynamic'`) | `query`, `url`, `requestOptions` |
 | `override.pagination.config.get_pagination_values_expression` / `get_cursor_from_response_expression` | `query`, `url`, `requestOptions`, `response`, `body`, `paginationValues` |
 | `override.rate_limit.is_rate_limited` / `.retry_after_header_expression` / `.rate_limit_header_expression` | `headers`, `status` |
@@ -150,6 +150,7 @@ Functions are grouped by preset. Each function points to its detailed reference.
 | [`$base64ToBlob`](./references/core-functions.md#base64toblobbase64string-options) | `(base64String, options?)` | Base64 (or `data:` URI) → `Blob` |
 | [`$digest`](./references/core-functions.md#digesttext-algorithm--sha-256-stringtype--hex) | `(text, algorithm?, stringType?)` | Hash (SHA-1/256/384/512, MD5; hex/base64/base64-urlSafe) |
 | [`$sign`](./references/core-functions.md#signtext-algorithm--sha-256-secret-outputformat--hex) | `(text, algorithm, secret, outputFormat?)` | HMAC signature |
+| [`$hmac`](./references/core-functions.md#hmacmessage-algorithm--sha-256-key-outputformat--hex) | `(message, algorithm?, key, outputFormat?)` | HMAC with a raw-bytes key or message (`{"base64": ...}`, `{"hex": ...}`). Header authorization expressions only |
 
 ### Currency → [core-functions.md](./references/core-functions.md#currency)
 
