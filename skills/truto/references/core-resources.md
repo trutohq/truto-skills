@@ -435,7 +435,7 @@ Delete the accounts first — either individually via `DELETE /integrated-accoun
 
 - **Environment scope:** tenants are keyed on `(id, environment_id)`. The same `acme-corp` in dev / staging / prod is three separate rows with three separate sets of accounts.
 - **Immutable ID:** you can `PATCH` `name` and `metadata`, but not `id`. To rename, create a new tenant and migrate accounts to it.
-- **`metadata` on PATCH is a full replace**, not a merge — read the current value first if you want partial updates.
+- **`metadata` on PATCH is a full replace**, not a merge — read the current value first if you want partial updates. CLI 1.0.55 and later refuses a `tenants update` that would drop a live `metadata` key until you add `--merge-metadata` (keeps the keys you leave out) or `--replace-metadata` (stores exactly your body).
 - **Auto-materialization:** creating an integrated account (via successful connect after `POST /link-token`, OAuth connect, or direct `POST /integrated-account`) with a `tenant_id` that doesn't exist yet materializes a tenant row automatically, as long as the ID matches the allowed pattern. Minting a link token alone does **not** create the tenant. Legacy IDs outside that pattern still work as account references but skip materialization.
 - **Delete blocked when accounts exist** — the API enforces this even for root-team users. There is no override.
 - Session callers must supply `environment_id` explicitly on `GET / PATCH / DELETE /tenant/:id` (as `?environment_id=<uuid>`). For `POST /tenant` and `POST /tenant/bulk`, session callers may pass `environment_id` in the **body or** query string. API-token callers can omit it (single-env token, deterministic fallback).

@@ -297,6 +297,29 @@ What each answer means, and what to do next:
 
 A 404 or a `Version mismatch` is not a server fault by itself. Report one only when the id, the profile's team and the current version are all right and it still fails, and include the command and the answer.
 
+An integration's `config` has its own check: a body that would drop keys, resources or methods of the live config is refused unless `--merge-config` (keep what the body leaves out) or `--replace-config` (drop it on purpose); `--dry-run` shows the plan first.
+
+## Updating JSON columns the server stores whole (CLI 1.0.55 and later)
+
+The server stores most JSON columns exactly as an `update` sends them, with no merge: a body that leaves out a key, a map entry or a list item deletes it. So `update` reads the live record first and refuses (exit 1, nothing sent) a body that would drop part of such a column, and names what would go. Then send the whole value, or say what you mean:
+
+```bash
+# Keep the live keys the body leaves out (objects and maps only)
+truto env-unified-model-mappings update <id> -b '{"config":{"response_mapping":"..."}}' --lock-version <version> --merge-config
+truto environment-integrations update <id> -b '{"override":{"resources":{"new_resource":{...}}}}' --merge-override
+# Send the value as given, removing what it leaves out (also how you clear a column with null or {})
+truto tenants update <id> -b '{"metadata":{}}' --replace-metadata
+# See the decision without sending anything
+truto environment-integrations update <id> -b '{"override":{"resources":{...}}}' --merge-override --dry-run
+```
+
+- **The columns:** unified-models `resources`, `docs`, `scopes`, `webhooks`; both mapping commands `config`; env-unified-models `override`; environment-integrations `override` and `link_ui_config`; sync-jobs and sync-job-templates `resources` (a list: no merge) and `args_schema`; sync-job-triggers `args` and `meta`; workflows, notification-destinations and observability-destinations `config`; tenants and daemons `metadata`; daemon-jobs `args_schema`; accounts `context`, `integration_override` and `unified_model_override`. Each has its own `--merge-<column>` and `--replace-<column>` (underscores become hyphens: `--merge-unified-model-override`); `update --help` lists them.
+- **A merge is one level deep.** `--merge-<column>` keeps the live top-level keys your body leaves out; a key you send replaces the live one whole. For an environment integration's `override`, `resources` is merged one level further: each resource you send replaces that resource, and the other resources stay.
+- **Account `context`:** the read leaves out the stored secrets (API keys, passwords, `environment_variables`, ...), and a `context` update deletes every one it leaves out (the server keeps only `oauth`). So every `context` update needs `--replace-context` with the whole context, secrets included, and there is no `--merge-context`. As an agent, give the person the command to run in their own terminal; never ask for the secrets in chat.
+- **Mappings** (`unified-model-mappings`, `env-unified-model-mappings`) need `--lock-version <version>` on every update.
+- **Refusals:** with `-o json` a refusal is one JSON document (`refused: true`, `reason`, `hint`) on stdout, exit 1. `--stdin` takes one record on these resources. `truto interactive` refuses a drop too and points to `update`.
+- An older CLI sends a partial body as it is, and the server deletes what it leaves out. Check with `truto --version`, and update with `truto upgrade` or the install script.
+
 ## Agent rules
 
 1. **Output format.** Always pass `-o json` or `-o ndjson`. `table` is for humans: it silently truncates IDs, URLs and JSON/HTML bodies. `-o json` is one buffered document: when a consumer such as `head` or `less` closes the pipe early, it is cut mid-token and `jq` fails with `parse error`. For a pipe to `head`, `tail`, `grep` or `jq -c`, use `-o ndjson` (one object per line, safe to truncate). For a result you will process more than once, write a file first: `truto … -o json > /tmp/out.json && jq … /tmp/out.json`.
@@ -332,7 +355,7 @@ A 404 or a `Version mismatch` is not a server fault by itself. Report one only w
 - **Mapping command names.** `truto unified-model-mappings` and `truto env-unified-model-mappings` map to the API resources `unified-model-resource-method` and `environment-unified-model-resource-method`. Use the CLI names; the long forms appear only in raw HTTP debugging. The long spellings are also registered as aliases: `unified-model-resource-methods`, `environment-unified-models`, `environment-unified-model-resource-methods`.
 - **`override-*` helpers are deep patches.** `truto environment-integrations override-auth`, `override-pagination`, `override-rate-limit` and `override-webhook` patch one key inside `override` and leave siblings alone. `show-override` inspects the current state. `--clear` nulls one key.
 - **Rotating a secret is one command.** For "rotate my SharePoint secret", use `truto environment-integrations rotate-secret sharepoint`: with no `--secret` it sets the new client secret on every method that uses the team's own client id and keeps everything else (CLI 1.0.52 and later). From CLI 1.0.53, `--secret <name>` rotates any other secret the install holds (`jwt_private_key`, `aws_secret_access_key`, `aws_session_token`, `webhook_secret`, `webhook_password`, `env:<NAME>`), and `truto integrations rotate-secret` does the same in an owned integration's config. Never ask the person for the secret in chat. Run `--dry-run` yourself, then give them the command to run in their own terminal (hidden prompt), or to pipe the secret into `--secret-stdin` or read it with `--secret-file`. See [Admin Commands](references/admin-commands.md#rotate-a-secret-rotate-secret).
-- **`override` is a full replace on API and CLI `update`.** `PATCH` or `update -b '{"override":...}'` replaces the stored override wholesale. Send the complete object (existing keys plus changes): a partial body wipes omitted slots and `resources` keys. Only the `override-*` helpers fetch and merge for you. For `resources`: `show-override`, merge locally, then `update` with the full override. See [Customizing Integrations §5](../truto/references/customizing-integrations.md#5-override-resources-full-override-required).
+- **The server stores `override` as sent.** A raw `PATCH` with a partial `override` wipes omitted slots and `resources` keys. CLI 1.0.55 and later refuse such an `update` unless `--merge-override` (keeps the live slots and resources your body leaves out) or `--replace-override`; `--dry-run` shows the decision. The `override-*` helpers also fetch and merge one slot for you. See [Updating JSON columns](#updating-json-columns-the-server-stores-whole-cli-1055-and-later) and [Customizing Integrations §5](../truto/references/customizing-integrations.md#5-override-resources-full-override-required).
 - **`truto jsonata eval` is offline and generic.** It evaluates any JSONata expression against a context JSON you supply (`--expression` / `--expression-file`, `--input` / `--context` / `--stdin`). It needs no API token and makes no calls. Prefer it over ad-hoc Node scripts.
 - **`unified test-mapping` runs locally (`response_mapping` only).** It evaluates a JSONata `response_mapping` against a local sample raw body, with no call to the app (optionally it fetches the mapping from the platform). It still needs an API token, even with `--mapping` and `--input`. It cannot evaluate operator-style (object) mappings.
 
