@@ -245,7 +245,8 @@ This replaces the pattern of `accounts get <id> -o json | jq '{...}'` for the "w
 10. **Proxy custom methods:** `-m custom-action` sends POST to `/proxy/<resource>/custom-action`. The method name becomes a path segment.
 11. **JSON export of large datasets:** `json` and `yaml` formats buffer all records in memory. Use `ndjson` or `csv` for large exports — they stream page-by-page.
 12. **Schema output is YAML:** `truto schema` returns YAML, not JSON. Use `--out` (not `-o`) to write to file.
-13. **Optimistic locking:** `integrations update` and `unified-models update` require a `version` field. Fetch current version with `get` first.
-14. `**environment_id` is implicit:** Your API token is scoped to a specific environment. All resources are automatically filtered.
-15. `**docs list` requires a filter:** A bare `truto docs list` without `--integration_id` or similar will error.
+13. **Optimistic locking:** `integrations update`, `unified-models update`, `unified-model-mappings update` and `env-unified-model-mappings update` require the row's current version. Fetch it with `get --select version` first and pass `--lock-version <version>`. A stale version answers `400` Version mismatch: read again and retry.
+14. **JSON columns are stored as sent (CLI 1.0.55+):** an `update` whose body would drop part of a live JSON column (`config`, `override`, `metadata`, `resources`, an account's `context`, ...) is refused until you add `--merge-<column>` (keep what you leave out) or `--replace-<column>` (store exactly your body). Add `--dry-run` to preview. An account `context` update always needs `--replace-context` with the whole context. See [Updating JSON columns](../SKILL.md#updating-json-columns-the-server-stores-whole-cli-1055-and-later).
+15. `**environment_id` is implicit:** Your API token is scoped to a specific environment. All resources are automatically filtered.
+16. `**docs list` requires a filter:** A bare `truto docs list` without `--integration_id` or similar will error.
 
