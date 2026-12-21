@@ -18,7 +18,7 @@ Read this when an integration works but behaves wrong in your environment: a cal
 
 This is the HTTP-layer counterpart to [Unified API Customization](./unified-api-customization.md). Where unified customization changes how data is **mapped into your unified shape**, integration customization changes how Truto **talks to the third-party service** in the first place.
 
-> **Mental model.** Each integration has a base config that ships with Truto. Each `environment-integration` row is the per-environment install of that integration; its `override` object is applied over the base config at runtime. **`PATCH` / `update` replace the stored `override` wholesale** — always send the complete override object (existing keys + your changes). The CLI `override-*` helpers (auth / pagination / rate_limit / webhook) fetch + shallow-merge one slot for you; for `resources`, you must assemble the full override yourself.
+> **Mental model.** Each integration has a base config that ships with Truto. Each `environment-integration` row is the per-environment install of that integration; its `override` object is applied over the base config at runtime. **The server stores `override` as sent:** a `PATCH` replaces the stored `override` with your body's. The CLI `override-*` helpers (auth / pagination / rate_limit / webhook) fetch + shallow-merge one slot for you. For anything else, CLI 1.0.55 and later refuses an `update` that would drop part of the live `override` until you add `--merge-override` (keep what you leave out) or `--replace-override` (store exactly your body). Over raw HTTP, or with an older CLI, send the complete override object.
 
 > **JSONata.** Every override field that takes an expression uses JSONata. For the per-field scope variables and function reference, see [truto-jsonata: Usage in Truto §4 — Environment integration overrides](../../truto-jsonata/references/usage-in-truto.md#4-environment-integration-overrides--auth-pagination-rate-limit-webhooks).
 
@@ -32,10 +32,10 @@ This is the HTTP-layer counterpart to [Unified API Customization](./unified-api-
 | **Pagination** | `override.pagination` | How Truto walks paginated responses (page, cursor, link header, offset, range, dynamic). |
 | **Rate limit** | `override.rate_limit` | How Truto detects throttling and chooses a back-off interval. |
 | **Webhook (inbound)** | `override.webhook` | How Truto verifies, transforms, and acknowledges inbound webhooks for the integration. |
-| **Resources** | `override.resources` | Per-resource / per-method HTTP config (paths, schemas, custom methods). No `override-resources` helper — send the **complete** `override` object via `update` / HTTP. See [§5](#5-override-resources-full-override-required). |
+| **Resources** | `override.resources` | Per-resource / per-method HTTP config (paths, schemas, custom methods). No `override-resources` helper — use `update --merge-override` (CLI 1.0.55+) or send the **complete** `override` object. See [§5](#5-override-resources-full-override-required). |
 | **Error detection** | `override.error_expression` (and per-resource-method `error_expression`) | When a response should be treated as an error. (Documented in the [JSONata reference](../../truto-jsonata/references/usage-in-truto.md#error_expression--detect-http-errors).) |
 
-The CLI exposes a dedicated helper for each of the first four. Each helper fetches the current override, patches one slot, and sends the **full** override object back (because the API replaces `override` wholesale). For `resources`, there is no helper — you must send the complete override yourself (see below).
+The CLI exposes a dedicated helper for each of the first four. Each helper fetches the current override, patches one slot, and sends the **full** override object back (because the server stores `override` as sent). For `resources`, there is no helper — use `update --merge-override` (CLI 1.0.55 and later) or send the complete override yourself (see below).
 
 ---
 
@@ -301,13 +301,39 @@ Use `override.resources` when an environment needs extra proxy resources or meth
 
 ### Contract: replace, not merge
 
-Both the API (`PATCH /environment-integration/:id`) and CLI `update -b '{"override":...}'` **replace** the stored `override` with whatever you send. They do not deep-merge.
+The API (`PATCH /environment-integration/:id`) **replaces** the stored `override` with whatever you send. It does not deep-merge. Sending only `{"override":{"resources":{"new_a":{...}}}}` over HTTP wipes every other override slot **and** every resource you omitted.
 
-Sending only `{"override":{"resources":{"new_a":{...}}}}` wipes every other override slot **and** every resource you omitted.
+CLI 1.0.55 and later checks this before it sends. An `update` whose `override` would drop a live slot or resource is refused (exit 1; with `-o json`, one JSON document with `refused`, `reason` and `hint`), and names what would go. Choose one:
 
-**Always send the complete `override` object** (existing keys + your changes). The `override-auth` / `override-pagination` / `override-rate-limit` / `override-webhook` helpers do that fetch+merge for their slots; there is no equivalent helper for `resources`.
+- `--merge-override`: the CLI reads the live `override` and keeps every top-level slot you leave out. `resources` is merged one level further: each resource you send replaces that resource whole (all its methods), and the other resources stay.
+- `--replace-override`: store exactly your body. Use it to remove slots or resources on purpose.
+- `--dry-run` (with either): print what would be kept, replaced or removed, and send nothing.
 
-### Safe workflow
+The `override-auth` / `override-pagination` / `override-rate-limit` / `override-webhook` helpers do the fetch+merge for their slots; there is no helper for `resources`.
+
+### Safe workflow (CLI 1.0.55 and later)
+
+```bash
+# 1. Back up the current override
+truto environment-integrations show-override "$ENV_INTEGRATION_ID" -o json \
+  > /tmp/env-integration-override.backup.json
+
+# 2. Preview: lists the slots and resources kept and the ones your body replaces
+truto environment-integrations update "$ENV_INTEGRATION_ID" -b '{"override":{"resources":{
+  "new_resource_a": { "list": { "path": "/v1/a", "method": "get" } },
+  "new_resource_b": { "list": { "path": "/v1/b", "method": "get" } }
+}}}' --merge-override --dry-run
+
+# 3. Send the same command without --dry-run
+truto environment-integrations update "$ENV_INTEGRATION_ID" -b '{"override":{"resources":{
+  "new_resource_a": { "list": { "path": "/v1/a", "method": "get" } },
+  "new_resource_b": { "list": { "path": "/v1/b", "method": "get" } }
+}}}' --merge-override
+```
+
+To change one method of a resource that already has an override, send the whole resource (every method you want to keep): a resource you name replaces the live one. Check `truto --version`; run `truto upgrade` when it is older than 1.0.55.
+
+### Safe workflow (older CLI or raw HTTP)
 
 ```bash
 # 1. Back up the current override
@@ -332,7 +358,7 @@ diff <(jq -S . /tmp/env-integration-override.backup.json) \
      <(jq -S . /tmp/env-integration-override.after.json)
 ```
 
-Same rule for raw HTTP: `PATCH` with `{ "override": <complete object> }`. If you already wiped the override with a partial body, restore from the backup and re-apply the full object.
+Same rule for raw HTTP: `PATCH` with `{ "override": <complete object> }`. With CLI 1.0.55 and later, step 3 of this workflow also needs `--replace-override`, because the body is the whole override. If you already wiped the override with a partial body, restore from the backup and re-apply the full object.
 
 ---
 
@@ -368,8 +394,10 @@ Setting an override slot to `null` reverts that surface to the integration's bas
 To clear **all** overrides on a row at once:
 
 ```bash
-truto environment-integrations update "$ENV_INTEGRATION_ID" -b '{"override":{}}'
+truto environment-integrations update "$ENV_INTEGRATION_ID" -b '{"override":{}}' --replace-override
 ```
+
+CLI 1.0.55 and later refuses this without `--replace-override`, because it removes every slot. Add `--dry-run` first to see what goes.
 
 ---
 
@@ -399,7 +427,7 @@ If the third-party app supports a "test event" or "send sample webhook" button (
 
 ## Direct HTTP API
 
-`PATCH /environment-integration/:id` **replaces** the `override` with the body you send — same as CLI `update`. The `override-*` helpers are the only path that fetch+merge for you (one slot at a time).
+`PATCH /environment-integration/:id` **replaces** the `override` with the body you send. The server never merges. In the CLI, the `override-*` helpers (one slot at a time) and `update --merge-override` (CLI 1.0.55 and later) fetch and merge on your computer before they send.
 
 ```bash
 # Wrong — wipes every override key not listed
@@ -428,21 +456,21 @@ curl -X PATCH "https://api.truto.one/environment-integration/$ENV_INTEGRATION_ID
 
 Semantics:
 
-- **Replace, not merge** on both API and CLI `update`.
+- **Replace, not merge** on the API. CLI 1.0.55+ `update` refuses a drop until you choose `--merge-override` or `--replace-override`.
 - Prefer `override-*` helpers for auth / pagination / rate_limit / webhook.
-- For `resources`, `show-override` → merge locally → send the complete override.
-- To clear all slots: `{"override":{}}`.
+- For `resources`, use `update --merge-override` (CLI 1.0.55+), or `show-override` → merge locally → send the complete override.
+- To clear all slots: `{"override":{}}` (CLI: add `--replace-override`).
 
 ---
 
 ## Common gotchas
 
-- **`override` is a full replace.** A partial `update` / `PATCH` body wipes omitted slots and omitted `resources` keys (e.g. `pages` / `blocks` / `file_uploads`). Always send the complete override. See [§5](#5-override-resources-full-override-required).
+- **The server stores `override` as sent.** A partial `PATCH` body wipes omitted slots and omitted `resources` keys (e.g. `pages` / `blocks` / `file_uploads`). Over HTTP, send the complete override. CLI 1.0.55 and later refuses such an `update` until you add `--merge-override` or `--replace-override`. See [§5](#5-override-resources-full-override-required).
 - **Backtick-quote keys with hyphens or special characters in JSONata.** `` headers.`x-rate-limit` ``, `` $.body.`event-type` ``. JSONata's dot syntax doesn't accept hyphens.
 - **`{{...}}` is placeholder syntax, not JSONata.** In `authorization.config` (`value`, `headers`, `username`, `password`), placeholders such as `{{api_key}}` or `{{oauth.token.access_token}}` resolve against the integrated account's `context`. In `signature_verification.config` they resolve against the inbound payload (`{{raw_body}}`, `{{headers.x-signature}}`), except `secret`, a basic `username` and `password`, and a JWT's `jwks_uri`, `issuer`, `email` and `subject`, which may read only the stored context (`{{context.webhook_secret}}`). JSONata `$` functions don't run in those fields. See [Sync Jobs § Templating placeholders vs JSONata](./sync-jobs.md#templating-placeholders-vs-jsonata) for the distinction.
 - **Override is per-environment-integration, not per-account.** All accounts in the environment share the override. To change HTTP behavior for one connected account, set `integration_override` on that integrated account (`PATCH /integrated-account/:id`); it deep-merges into the integration config for that account only. For data-shape changes on one account, use `unified_model_override` ([Unified API Customization Workflow 2](./unified-api-customization.md#workflow-2--override-one-connected-account)).
 - **Dynamic pagination and inbound webhooks are the heaviest JSONata users in the integration override surface.** Lean on `truto environment-integrations show-override <id>` after each patch to verify the override landed in the slot you expected before debugging the JSONata.
-- **Only `override-*` helpers merge for you.** `override-auth` / `override-pagination` / `override-rate-limit` / `override-webhook` fetch + shallow-merge one slot, then PATCH the complete object. CLI `update` and raw HTTP do not — you supply the full override.
+- **Only the CLI merges for you, never the server.** `override-auth` / `override-pagination` / `override-rate-limit` / `override-webhook` fetch + shallow-merge one slot, then PATCH the complete object. `update --merge-override` (CLI 1.0.55+) does the same for the whole override. Raw HTTP and older CLIs do not — you supply the full override.
 
 ---
 

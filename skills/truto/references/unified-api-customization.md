@@ -93,28 +93,30 @@ All CLI commands accept the global flags from the Truto CLI skill — most impor
 | Command | Use |
 |---|---|
 | `truto env-unified-model-mappings create -b '{...}'` | Create a new mapping override row |
-| `truto env-unified-model-mappings update <id> -b '{...}'` | Update an existing override |
+| `truto env-unified-model-mappings update <id> -b '{...}' --lock-version <version>` | Update an existing override (`--merge-config` to change part of `config`) |
 | `truto env-unified-model-mappings delete <id>` | Remove an override (revert to base behavior) |
 
 ### Modifying mappings per account
 
 | Command | Use |
 |---|---|
-| `truto accounts update <id> -b '{"unified_model_override": {...}}'` | Set `unified_model_override` on one specific account |
+| `truto accounts update <id> -b '{"unified_model_override": {...}}' --merge-unified-model-override` | Set `unified_model_override` on one specific account |
 
 ### Creating / managing your own unified models
 
 | Command | Use |
 |---|---|
 | `truto unified-models create -b '{...}'` | Create a custom unified model |
-| `truto unified-models update <id> -b '{...}'` | Update name, description, or resource definitions (requires `version`) |
+| `truto unified-models update <id> -b '{...}' --lock-version <version>` | Update name, description, or resource definitions |
 | `truto unified-models delete <id>` | Delete a custom unified model |
 | `truto unified-model-mappings create -b '{...}'` | Define the base mapping for one (resource, integration, method) tuple |
-| `truto unified-model-mappings update <id> -b '{...}'` | Update an existing base mapping |
+| `truto unified-model-mappings update <id> -b '{...}' --lock-version <version>` | Update an existing base mapping (`--merge-config` to change part of `config`) |
 | `truto unified-model-mappings delete <id>` | Remove a base mapping |
 | `truto env-unified-models create -b '{...}'` | Install a unified model into one of your environments |
-| `truto env-unified-models update <id> -b '{...}'` | Update the environment install (e.g. schema/docs `override`) |
+| `truto env-unified-models update <id> -b '{...}' --merge-override` | Update the environment install (e.g. schema/docs `override`) |
 | `truto env-unified-models delete <id>` | Uninstall the unified model from that environment |
+
+> **JSON columns are stored as sent (CLI 1.0.55 and later).** The server writes a mapping's `config`, an environment unified model's `override`, a unified model's `resources` / `docs` / `scopes` / `webhooks` and an account's `unified_model_override` exactly as the update sends them, with no merge: a key you leave out is deleted. So `update` reads the live row first and refuses (exit 1, nothing sent) a body that would drop a top-level key, naming what would go. Send the whole value, or say what you mean: `--merge-<column>` keeps the live top-level keys your body leaves out, `--replace-<column>` sends your value as given (also how you clear a column with `null` or `{}`). Add `--dry-run` to see the decision without sending anything. Both mapping commands also need `--lock-version <version>` on every update. An older CLI sends a partial body as it is, and the server deletes what it leaves out.
 
 ### Local iteration
 
@@ -208,15 +210,25 @@ Only include the fields under `config` that you actually want to override. The r
 
 ### Step 4b — Update an existing override
 
+Every mapping update needs the row's live `version` (CLI 1.0.55 and later):
+
 ```bash
-truto env-unified-model-mappings update "$OVERRIDE_ID" -b '{
+VERSION=$(truto env-unified-model-mappings get "$OVERRIDE_ID" --select version -o json | jq -r .version)
+
+truto env-unified-model-mappings update "$OVERRIDE_ID" --lock-version "$VERSION" --merge-config -b '{
   "config": {
     "response_mapping": "response.records.{ \"id\": Id, \"first_name\": FirstName, \"last_name\": LastName, \"email\": Email, \"loyalty_tier\": Loyalty_Tier__c }"
   }
 }'
 ```
 
-`update` replaces the stored `config` with the one you send. Send every `config` field you want to keep; omitting a field removes it.
+The server stores `config` exactly as sent: a key you leave out (`query_mapping`, `request_body_mapping`, ...) is deleted. So the CLI reads the live row first and refuses a body that would drop a key, unless you say what you mean:
+
+- `--merge-config` keeps the live `config` keys your body leaves out and replaces the ones it sends. A key you send replaces the live one whole: the `response_mapping` above is the complete expression.
+- `--replace-config` sends `config` as given, so the keys it leaves out are deleted on purpose.
+- `--dry-run` prints the decision (keys kept, dropped or cleared) and sends nothing. Run it first when you are not sure.
+
+A stale `--lock-version` fails with `400 Version mismatch`: read the row again, check what changed, and retry with the new version.
 
 ### Step 5 — Test the change
 
@@ -285,7 +297,7 @@ truto env-unified-model-mappings create -b '{
 Use this when one specific connected account behaves differently from the rest of the integration — e.g. one customer's Salesforce instance has a custom field name nobody else uses, or sends responses with an extra envelope.
 
 ```bash
-truto accounts update "$ACCOUNT_ID" -b '{
+truto accounts update "$ACCOUNT_ID" --merge-unified-model-override -b '{
   "unified_model_override": {
     "crm": {
       "contacts": {
@@ -298,14 +310,16 @@ truto accounts update "$ACCOUNT_ID" -b '{
 }'
 ```
 
+The server stores `unified_model_override` exactly as sent. `--merge-unified-model-override` keeps the live top-level keys (other models) your body leaves out, but the `crm` you send replaces the live `crm` whole. When the account already has `crm` overrides for other resources or methods, read them first (`truto accounts get "$ACCOUNT_ID" --select unified_model_override -o json`) and send them back with your change. Add `--dry-run` to see the decision without sending anything.
+
 The shape under `<model>.<resource>.<method>` (methods `list`, `get`, `create`, `update`, `delete` only) is a partial of the same `config` schema used by environment overrides — set only the fields you want to override. Unlike an environment override, the account's expressions run beside the base ones and their results are merged (see [the three layers](#the-mental-model--three-layers)), so this `response_mapping` returns only the fields it changes; the base fields stay.
 
 > The account schema accepts `resource`, `method`, `response_mapping`, `response_mapping_method`, `query`, `query_schema`, `query_mapping`, `request_body_mapping`, `request_body_schema`, `body`, `file_upload`, `after`, `before`, `side_load`, `related_resources`. Of those, `query`, `body`, `query_schema`, `request_body_schema`, `file_upload`, `side_load`, `before` and `after` are accepted but not used. Any other field (`path_mapping`, `error_mapping`, `request_header_mapping`, `response_header_mapping`, ...) or a custom method key is rejected with `400`; use an environment override for those.
 
-To remove an account-level override, `update` `unified_model_override` back to the desired state (or set the relevant subtree to `null` / omit it):
+To remove an account-level override, `update` `unified_model_override` back to the desired state (or set the relevant subtree to `null` / omit it). Send the whole `crm` value you want to keep: this example leaves only `contacts.list` (cleared) under `crm`. To remove the whole override, send `{"unified_model_override": null}` with `--replace-unified-model-override`.
 
 ```bash
-truto accounts update "$ACCOUNT_ID" -b '{
+truto accounts update "$ACCOUNT_ID" --merge-unified-model-override -b '{
   "unified_model_override": {
     "crm": { "contacts": { "list": null } }
   }
@@ -485,19 +499,18 @@ provided the connected account is for an integration you defined a base mapping 
 
 Adding a new field, supporting a new method, or supporting a new integration is the same flow:
 
-- **New field** → `truto unified-models update <id>` to update the resource schema, then `truto unified-model-mappings update <id>` to update each method's `config`.
-- **New method** → `truto unified-models update <id>` to add the method name to the resource's `methods` array, then `truto unified-model-mappings create` for each integration.
+- **New field** → `truto unified-models update <id> --lock-version <version> --merge-resources` with the whole resource (a resource you send replaces the live one) to update its schema, then `truto unified-model-mappings update <id> --lock-version <version> --merge-config` to update each method's `config`.
+- **New method** → `truto unified-models update <id> --lock-version <version> --merge-resources` with the whole resource, its `methods` array now including the new method name, then `truto unified-model-mappings create` for each integration.
 - **New integration** → just `truto unified-model-mappings create` rows for that integration's `(resource, method)` tuples — no change to the model itself.
 
 ---
 
 ## Modifying a custom unified model after creation
 
-Update the model itself (note: `unified-models update` requires the current `version` — fetch it with `truto unified-models get <id>` first):
+Update the model itself (note: `unified-models update` requires the current `version` — fetch it with `truto unified-models get <id> --select version` first). `resources` is stored as sent: `--merge-resources` keeps the live resources your body leaves out, and each resource you send replaces the live one whole:
 
 ```bash
-truto unified-models update "$UNIFIED_MODEL_ID" -b '{
-  "version": 1,
+truto unified-models update "$UNIFIED_MODEL_ID" --lock-version 1 --merge-resources -b '{
   "description": "Updated description",
   "resources": {
     "campaigns": {
@@ -508,10 +521,10 @@ truto unified-models update "$UNIFIED_MODEL_ID" -b '{
 }'
 ```
 
-Update a base mapping row:
+Update a base mapping row (the live `version` is required; `--merge-config` keeps the other `config` keys):
 
 ```bash
-truto unified-model-mappings update "$BASE_MAPPING_ID" -b '{
+truto unified-model-mappings update "$BASE_MAPPING_ID" --lock-version "$VERSION" --merge-config -b '{
   "config": {
     "response_mapping": "response.campaigns.{ \"id\": id, \"name\": settings.title, \"new_field\": new_field }"
   }
@@ -727,8 +740,8 @@ This is the source of truth at runtime — if a field appears here, the unified 
 - **Cascade your changes across methods.** If you add a custom field to the `list` `response_mapping`, you almost certainly want it on `get` too — and to make it writable you need it in `create` and `update`'s `request_body_mapping`. The unified API doesn't infer this for you.
 - **Backtick-quote keys with hyphens or special characters in JSONata.** `` headers.`x-rate-limit` ``, `` response.`some-field` ``. JSONata's dot syntax doesn't accept hyphens.
 - **JSONata strings inside JSON need their internal double quotes escaped.** `"\"key\""`. For long expressions, write the JSONata first, then escape it for the JSON body — or stash the body in a file and use `--stdin`.
-- **`update` replaces `config`.** Sending `-b '{ "config": { "response_mapping": "..." } }'` drops every other field under `config`. Fetch the row, edit `config`, and send the complete object.
-- **`unified-models update` requires `version`.** The platform uses optimistic locking on this resource. Fetch the current row with `truto unified-models get <id>` first and include its `version` in the body. (Mapping rows don't require this — only the model itself.)
+- **The server stores `config` as sent.** A body of `{ "config": { "response_mapping": "..." } }` deletes every other field under `config`. CLI 1.0.55 and later refuse such a body (exit 1, nothing sent) unless you pass `--merge-config` (keep the other live keys) or `--replace-config` (drop them on purpose); `--dry-run` shows the decision first. Over HTTP, fetch the row, edit `config`, and send the complete object.
+- **Every update of a unified model or a mapping row needs `version`.** Fetch it with `get <id> --select version` and pass `--lock-version <version>` (or `"version"` in the body). The CLI refuses a unified model or mapping update without it (mappings from CLI 1.0.55), and the server refuses a stale one with `400 Version mismatch`, so an edit made since your read is never overwritten.
 - **The base unified model is shared across teams.** If you're customizing a Truto-shipped unified model (e.g. `crm`), all of your changes go into the **environment** override or the per-account override — not into the base. Only your custom unified models can have their base mappings edited directly.
 - **Custom unified models are team-private.** Only your team can see and use them; you can't share a custom unified model across teams.
 - **A `402` on any command here means a missing Pro add-on, not a bad body.** Check `truto_error_code`: `add_on_required` or `unified_add_on_required` means turn on Pro (Settings > Billing, team admin; the CLI and API token cannot do it). See [Plans and Billing](./plans-and-billing.md#limit-errors).
@@ -763,8 +776,10 @@ The two `/meta/...` endpoints are documented in [Unified API → Meta Endpoints]
 | Method | Path | CLI equivalent |
 |---|---|---|
 | `POST` | `/environment-unified-model-resource-method` | `truto env-unified-model-mappings create -b '{...}'` |
-| `PATCH` | `/environment-unified-model-resource-method/:id` | `truto env-unified-model-mappings update <id> -b '{...}'` |
+| `PATCH` | `/environment-unified-model-resource-method/:id` | `truto env-unified-model-mappings update <id> -b '{...}' --lock-version <v>` |
 | `DELETE` | `/environment-unified-model-resource-method/:id` | `truto env-unified-model-mappings delete <id>` |
+
+A `PATCH` stores each JSON column (`config`, `override`, `unified_model_override`, `resources`) exactly as sent, with no merge: send the whole value. Include the row's current `version` in a mapping or unified model `PATCH`; the server refuses a stale one with `400 Version mismatch`. The CLI's `--merge-<column>` flags do the merge on your computer before they send the whole value.
 
 ### Modifying mappings per account
 
@@ -777,10 +792,10 @@ The two `/meta/...` endpoints are documented in [Unified API → Meta Endpoints]
 | Method | Path | CLI equivalent |
 |---|---|---|
 | `POST` | `/unified-model` | `truto unified-models create -b '{...}'` |
-| `PATCH` | `/unified-model/:id` | `truto unified-models update <id> -b '{...}'` |
+| `PATCH` | `/unified-model/:id` | `truto unified-models update <id> -b '{...}' --lock-version <v>` |
 | `DELETE` | `/unified-model/:id` | `truto unified-models delete <id>` |
 | `POST` | `/unified-model-resource-method` | `truto unified-model-mappings create -b '{...}'` |
-| `PATCH` | `/unified-model-resource-method/:id` | `truto unified-model-mappings update <id> -b '{...}'` |
+| `PATCH` | `/unified-model-resource-method/:id` | `truto unified-model-mappings update <id> -b '{...}' --lock-version <v>` |
 | `DELETE` | `/unified-model-resource-method/:id` | `truto unified-model-mappings delete <id>` |
 | `POST` | `/environment-unified-model` | `truto env-unified-models create -b '{...}'` |
 | `PATCH` | `/environment-unified-model/:id` | `truto env-unified-models update <id> -b '{...}'` |

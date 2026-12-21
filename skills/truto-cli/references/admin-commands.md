@@ -94,8 +94,11 @@ truto accounts list --created-at 2024-01-01T00:00:00Z                # ISO 8601 
 truto accounts get <id>
 truto accounts create -b '{"environment_integration_id":"...","tenant_id":"...","context":{...},"authentication_method":"oauth2","region":"wnam"}'
 truto accounts update <id> --status active                          # resume a needs_reauth account once the problem is fixed at the provider
+truto accounts update <id> -b '{"context":{...},"authentication_method":"api_key"}' --replace-context   # the whole context, secrets included
 truto accounts delete <id>
 ```
+
+**JSON columns (CLI 1.0.55 and later):** the server stores `context`, `integration_override` and `unified_model_override` exactly as sent. The read leaves out the stored secrets in `context` (API keys, passwords, `environment_variables`, ...), and a `context` update deletes every one it leaves out; only `oauth` is kept. So every `context` update needs `--replace-context` with the whole context, secrets included; there is no `--merge-context`. The two override columns take `--merge-integration-override` / `--merge-unified-model-override` (keep the live top-level keys your body leaves out) or the `--replace-` form. `--dry-run` shows the decision and sends nothing. See [Updating JSON columns](../SKILL.md#updating-json-columns-the-server-stores-whole-cli-1055-and-later).
 
 **Filters exposed by the CLI** (mapped 1:1 to [the API docs](https://truto.one/docs/api-reference/admin/integrated-accounts/list.md)):
 
@@ -165,7 +168,8 @@ truto tenants list
 truto tenants list --name acme
 truto tenants get <id>
 truto tenants create -b '{"id":"acme-corp","name":"Acme Corp","metadata":{"tier":"gold"}}'
-truto tenants update <id> -b '{"name":"Acme Corp","metadata":{"tier":"platinum"}}'
+truto tenants update <id> -b '{"name":"Acme Corp","metadata":{"tier":"platinum"}}' --merge-metadata   # keeps the other metadata keys
+truto tenants update <id> -b '{"metadata":{"tier":"gold"}}' --replace-metadata                      # drops the other metadata keys
 truto tenants delete <id>
 ```
 
@@ -231,17 +235,21 @@ truto environment-integrations delete <id>
 
 **Filters:** `--integration_id`
 
-**Update fields:** `is_enabled` (boolean), `show_in_catalog` (boolean), `override` (JSON)
+**Update fields:** `is_enabled` (boolean), `show_in_catalog` (boolean), `override` (JSON), `link_ui_config` (JSON). The server stores `override` and `link_ui_config` as sent.
 
 **Override helpers** — all four `override-`* commands fetch the current override, patch a single key, and PATCH the **complete** override object back (the API replaces `override` wholesale). Each accepts `--body <json>` / `--stdin` for the full block, or convenience flags + `--config` for the common shape, plus `--clear` to null the key out.
 
-**`update` with `override` replaces wholesale** — same as the API. Send the complete override object (existing keys + your changes), not a partial delta. Empty `{"override":{}}` clears all. For `resources`, there is no helper: `show-override` → merge locally → `update` with the full override. See [Customizing Integrations §5](../../truto/references/customizing-integrations.md#5-override-resources-full-override-required).
+**The server stores `override` as sent** — a raw `PATCH` with a partial override wipes every slot and resource it leaves out. CLI 1.0.55 and later read the live override first and refuse (exit 1, nothing sent) an `update` that would drop part of it, unless you say what you mean: `--merge-override` keeps the live slots and the live `resources` entries your body leaves out (each resource you send replaces that resource whole), `--replace-override` sends the override as given. Clearing it with `{"override":{}}` needs `--replace-override`. `--dry-run` prints the decision and sends nothing. See [Customizing Integrations §5](../../truto/references/customizing-integrations.md#5-override-resources-full-override-required).
 
 ```bash
-# Wrong — wipes every override key / resource not listed
+# Refused by CLI 1.0.55+ (an older CLI sends it and wipes every override key / resource not listed)
 truto environment-integrations update <id> -b '{"override":{"resources":{"only_new":{...}}}}'
 
-# Right — full override from show-override + your additions
+# Check, then add the resource and keep everything else
+truto environment-integrations update <id> -b '{"override":{"resources":{"only_new":{...}}}}' --merge-override --dry-run
+truto environment-integrations update <id> -b '{"override":{"resources":{"only_new":{...}}}}' --merge-override
+
+# Older CLI or raw HTTP: full override from show-override + your additions
 truto environment-integrations show-override <id> -o json > /tmp/override.backup.json
 # ... merge locally, then:
 truto environment-integrations update <id> -b '{"override":{...full object...}}'
@@ -345,6 +353,8 @@ truto sync-jobs update <id> -b '{"label":"Updated Label"}'
 truto sync-jobs delete <id>
 ```
 
+`resources` is a list the server stores as sent: an `update` whose `resources` drops a step is refused (CLI 1.0.55 and later) unless `--replace-resources`; a list has no merge, so send the whole list. `args_schema` takes `--merge-args-schema` or `--replace-args-schema`. The same holds for sync job templates.
+
 **Filters:** `--integration_name`
 
 **Create fields:** `label` (required), `integration_name` (required), `resources` (JSON), `default_runtime_version` (number, default: 2)
@@ -386,6 +396,7 @@ truto sync-job-triggers list --integrated_account_id <id>
 truto sync-job-triggers get <id>
 truto sync-job-triggers create -b '{"sync_job_id":"...","cron_expression":"0 */6 * * *"}'
 truto sync-job-triggers update <id> -b '{"cron_expression":"0 0 * * *"}'
+truto sync-job-triggers update <id> -b '{"args":{...}}' --merge-args   # keeps the other live args
 truto sync-job-triggers schedule <id>   # manually trigger
 truto sync-job-triggers delete <id>
 ```
@@ -416,7 +427,7 @@ Event-triggered automation with conditional steps. **Full CRUD.**
 truto workflows list
 truto workflows get <id>
 truto workflows create -b '{"trigger_name":"on_new_contact","config":{...}}'
-truto workflows update <id> -b '{"trigger_name":"on_update","config":{...}}'
+truto workflows update <id> -b '{"trigger_name":"on_update","config":{...}}' --merge-config   # or --replace-config; config is stored as sent
 truto workflows delete <id>
 ```
 
@@ -498,13 +509,16 @@ Your own unified model definitions (Pro add-on; without it, 402 `add_on_required
 truto unified-models list
 truto unified-models get <id>
 truto unified-models create -b '{"name":"crm","category":"crm","description":"CRM model","resources":{...}}'
-truto unified-models update <id> -b '{"description":"Updated","version":1}'
+truto unified-models update <id> -b '{"description":"Updated"}' --lock-version 1
+truto unified-models update <id> -b '{"resources":{"contacts":{...}}}' --lock-version 1 --merge-resources   # keeps the other resources
 truto unified-models delete <id>
 ```
 
 **Create fields:** `name` (required), `category` (required), `description` (required), `resources` (JSON, required)
 
 **Update requires:** `version` (optimistic locking — fetch current version with `get` first)
+
+`resources`, `docs`, `scopes` and `webhooks` are stored as sent: a body that drops part of one is refused (CLI 1.0.55 and later) unless `--merge-<column>` or `--replace-<column>`.
 
 ### Unified Model Mappings (`truto unified-model-mappings`)
 
@@ -519,7 +533,8 @@ truto unified-model-mappings create -b '{
   "resource_name":"contacts","method_name":"list",
   "config":{"response_mapping":"$.records ~> |$|{...}|", "...": "..."}
 }'
-truto unified-model-mappings update <id> -b '{"config":{...},"version":2}'
+truto unified-model-mappings get <id> --select version -o json
+truto unified-model-mappings update <id> -b '{"config":{...}}' --lock-version 2 --merge-config
 truto unified-model-mappings delete <id>
 ```
 
@@ -527,7 +542,9 @@ truto unified-model-mappings delete <id>
 
 **Create fields:** `unified_model_id` (required), `integration_name` (required), `resource_name` (required), `method_name` (required), `config` (JSON — typically holds `response_mapping`, `query_mapping`, `request_body_mapping`, `error_mapping`)
 
-**Update requires:** `version` (optimistic locking)
+**Update requires:** `version` (optimistic locking): `--lock-version <version>` or `"version"` in the body. CLI 1.0.55 and later refuse an update without it.
+
+**`config` is stored as sent:** a body that drops a mapping key (`query_mapping`, `request_body_mapping`, ...) is refused (CLI 1.0.55 and later) unless `--merge-config` (keeps the live keys your body leaves out) or `--replace-config` (drops them on purpose). `--dry-run` shows the decision and sends nothing.
 
 ### Environment Unified Models (`truto env-unified-models`)
 
@@ -538,7 +555,7 @@ truto env-unified-models list --environment_id <id>
 truto env-unified-models list --unified_model.name crm
 truto env-unified-models get <id>
 truto env-unified-models create -b '{"environment_id":"...","unified_model_id":"...","override":{"resources":{...}}}'
-truto env-unified-models update <id> -b '{"override":{"scopes":{...}}}'
+truto env-unified-models update <id> -b '{"override":{"scopes":{...}}}' --merge-override   # keeps the other override keys
 truto env-unified-models delete <id>
 ```
 
@@ -561,7 +578,7 @@ truto env-unified-model-mappings create -b '{
   "resource_name":"contacts","method_name":"list",
   "config":{"response_mapping":"$.results ~> |$|{...}|"}
 }'
-truto env-unified-model-mappings update <id> -b '{"config":{...},"version":1}'
+truto env-unified-model-mappings update <id> -b '{"config":{...}}' --lock-version 1 --merge-config
 truto env-unified-model-mappings delete <id>
 ```
 
@@ -569,7 +586,7 @@ truto env-unified-model-mappings delete <id>
 
 **Create fields:** `environment_unified_model_id` (required), `integration_name` (required), `resource_name` (required), `method_name` (required), `config` (JSON)
 
-**Update requires:** `version` (optimistic locking)
+**Update requires:** `version` (`--lock-version <version>`; CLI 1.0.55 and later refuse an update without it). `config` is stored as sent: `--merge-config` or `--replace-config` when your body leaves out a live key.
 
 ---
 

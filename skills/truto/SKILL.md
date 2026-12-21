@@ -371,7 +371,7 @@ All API requests use Bearer token authentication. The API token is server-side o
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | [Authoring Integrations](./references/authoring-integrations.md)         | Author a brand-new integration definition from scratch: full `integration.config` schema, all five credential formats, resources/methods, pagination, rate-limit, inbound webhook receiver, lifecycle actions, plus `truto integrations init/validate/create` workflow and an Acme CRM worked example |
-| [Customizing Integrations](./references/customizing-integrations.md)     | Per-environment HTTP-layer overrides: auth, pagination, rate-limit, webhook, and `override.resources`. API and CLI `update` replace `override` wholesale — always send the complete object; `override-*` helpers fetch+merge one slot for you |
+| [Customizing Integrations](./references/customizing-integrations.md)     | Per-environment HTTP-layer overrides: auth, pagination, rate-limit, webhook, and `override.resources`. The API stores `override` as sent — send the complete object over HTTP; CLI 1.0.55+ `update` needs `--merge-override` or `--replace-override` when a body would drop part of it; `override-*` helpers fetch+merge one slot for you |
 | [Unified API Customization](./references/unified-api-customization.md)   | Modifying existing unified API mappings per environment, per-account overrides, creating your own custom unified models |
 
 ### Core API surface
