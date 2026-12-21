@@ -588,8 +588,6 @@ truto env-unified-model-mappings delete <id>
 
 **Update requires:** `version` (`--lock-version <version>`; CLI 1.0.55 and later refuse an update without it). `config` is stored as sent: `--merge-config` or `--replace-config` when your body leaves out a live key.
 
-**Update requires:** `version` (optimistic locking)
-
 ---
 
 ## Platform Resources
