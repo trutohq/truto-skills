@@ -347,7 +347,7 @@ To paginate, copy the cursor and re-run with `-q`:
 truto unified crm contacts -a $ACCOUNT -o json -q "next_cursor=NEXT_CURSOR_FROM_LAST_PAGE"
 ```
 
-`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. If you store a cursor to go on later, store the list and the filters it came from with it.
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it.
 
 For all pages, use `truto export`: it auto-paginates and streams `ndjson` / `csv`. Every page it reads is a billed call, so add a filter (`-q`) when you need a subset.
 

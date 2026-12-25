@@ -148,11 +148,13 @@ List responses are wrapped in a paginated envelope:
 To fetch the next page, pass `next_cursor` as a query parameter:
 
 ```bash
-curl "https://api.truto.one/unified/crm/contacts?integrated_account_id=$ACCOUNT_ID&next_cursor=NEXT_CURSOR_FROM_LAST_PAGE" \
+curl -G "https://api.truto.one/unified/crm/contacts" \
+  --data-urlencode "integrated_account_id=$ACCOUNT_ID" \
+  --data-urlencode "next_cursor=NEXT_CURSOR_FROM_LAST_PAGE" \
   -H "Authorization: Bearer $TRUTO_API_TOKEN"
 ```
 
-`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it.
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it. In a URL, encode it as you would any query value (`URLSearchParams`, or `curl -G --data-urlencode`).
 
 > **Platform list endpoints** (e.g. `/integrated-account`, `/sync-job`, `/webhook`) use the same envelope but only include `result`, `next_cursor`, and `limit`. They omit `prev_cursor`, `result_count`, and `is_partial_response`.
 
