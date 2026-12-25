@@ -151,6 +151,8 @@ List endpoints return cursor-based pagination:
 
 Pass `next_cursor` as a query parameter to fetch the next page. When `next_cursor` is `null`, there are no more pages.
 
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it. In a URL, encode it as you would any query value (`URLSearchParams`, or `curl -G --data-urlencode`).
+
 ## Idempotency
 
 Unified and proxy create (`POST`), update (`PATCH`), and custom-method (`POST …/{method_name}`) calls, and `POST /batch-request`, support idempotency via the `Idempotency-Key` header. `DELETE` and `/custom/*` calls do not:

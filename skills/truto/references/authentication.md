@@ -61,7 +61,7 @@ API tokens **cannot**:
 | `name` | string | Filter by token name |
 | `environment_id` | uuid | Filter by environment (must be in your token's scope) |
 | `limit` | number | Results per page (default: 5000) |
-| `next_cursor` | string | Pagination cursor |
+| `next_cursor` | string | Opaque pagination cursor: the last page's `next_cursor`, exactly as you received it |
 
 #### API Token Fields
 

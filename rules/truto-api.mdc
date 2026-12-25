@@ -44,6 +44,8 @@ Resource names differ by integration and are case-sensitive. Before you build a 
 
 List endpoints return `{ "result": [...], "next_cursor": "...|null", "prev_cursor": "...|null" }`. Pass `next_cursor` back as a query parameter. Stop when it is `null`. Admin list endpoints return `{ result, next_cursor, limit }` and filter with `field[operator]=value` (for example `id[in]=a,b`).
 
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it. In a URL, encode it as you would any query value (`URLSearchParams`, or `curl -G --data-urlencode`).
+
 ## Idempotency
 
 Unified and proxy `POST`/`PATCH`, custom-method `POST`, and `POST /batch-request` accept an `Idempotency-Key` header. `DELETE` and `/custom/*` do not.
