@@ -320,7 +320,9 @@ const response = await fetch(
 const { result, next_cursor } = await response.json();
 ```
 
-Pass `next_cursor` back as `?next_cursor=...` for the next page. Each successful page is one call. A `402 unified_add_on_required` means no Pro: use the Proxy API (step 7).
+Pass `next_cursor` back as `?next_cursor=...` for the next page. `next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. If you store a cursor to go on later, store the list and the filters it came from with it.
+
+Each successful page is one call. A `402 unified_add_on_required` means no Pro: use the Proxy API (step 7).
 
 ### 6. Write data
 

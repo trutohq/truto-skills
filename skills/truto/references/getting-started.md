@@ -354,6 +354,8 @@ const { result, next_cursor } = await response.json();
 
 That's it — `result` is the array of unified contacts, `next_cursor` is the pagination cursor. Pass it back as `?next_cursor=...` to walk subsequent pages.
 
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. If you store a cursor to go on later, store the list and the filters it came from with it.
+
 To write data back:
 
 ```typescript

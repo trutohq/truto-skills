@@ -6,9 +6,11 @@ List commands return 25 results by default. Use `--limit` and `--next-cursor` fo
 
 ```bash
 truto integrations list --limit 10
-# Output shows: Next page: --next-cursor abc123...
-truto integrations list --limit 10 --next-cursor abc123
+# Output shows: Next page: --next-cursor NEXT_CURSOR_FROM_LAST_PAGE
+truto integrations list --limit 10 --next-cursor NEXT_CURSOR_FROM_LAST_PAGE
 ```
+
+The cursor is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. If you store a cursor to go on later, store the list and the filters it came from with it.
 
 For all pages, use `export` instead. Each page it reads is a billed API call (Free allows 25,000 a month), so filter with `-q` when you can:
 
