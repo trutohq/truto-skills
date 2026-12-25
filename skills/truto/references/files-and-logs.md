@@ -96,7 +96,7 @@ curl "https://api.truto.one/log?log_type=unified_proxy_api&created_at[gt]=2024-0
 | `created_at[gt]` | datetime | No | Start of time range |
 | `created_at[lt]` | datetime | Conditional | Required if `gt` is set; max 1 month range (90 days for `audit`) |
 | `limit` | number | No | Max results (default: 100, max: 100) |
-| `next_cursor` | string | No | Pagination cursor |
+| `next_cursor` | string | No | Opaque pagination cursor: the last page's `next_cursor`, exactly as you received it |
 | `log_type_filter` | object | No | Additional filters (e.g., `environment_id`, `integrated_account_id`) |
 
 ### Log Types

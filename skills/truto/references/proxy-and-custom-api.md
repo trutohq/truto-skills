@@ -80,7 +80,7 @@ const response = await fetch(
 );
 const data = await response.json();
 // data.result — array from the native API
-// data.next_cursor — pagination cursor (pass-through from native API)
+// data.next_cursor — opaque pagination cursor (null if no more pages)
 ```
 
 ### Response Format
@@ -97,7 +97,9 @@ List responses use the [standard list envelope](./unified-api.md#list-envelope):
 }
 ```
 
-`result` contains the array returned by the upstream provider, normalized into a JSON array. Cursor values are derived from the provider's own pagination tokens.
+`result` contains the array returned by the upstream provider, normalized into a JSON array.
+
+`next_cursor` is opaque. Send it back exactly as you received it, and don't read, check or build it: its format can change at any time, also between two pages of one list. It can be a number on one page and a long text on the next. If you store a cursor to go on later, store the list and the filters it came from with it. In a URL, encode it as you would any query value (`URLSearchParams`, or `curl -G --data-urlencode`). It is not always the provider's own cursor: on many lists Truto makes it or wraps the provider's.
 
 **Single-resource calls** (`GET /proxy/{resource}/{id}`) return the upstream provider's response body verbatim — same shape, same field names. There is no wrapping envelope.
 
