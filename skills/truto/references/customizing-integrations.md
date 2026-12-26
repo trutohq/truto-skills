@@ -421,7 +421,7 @@ For inbound webhooks, the easiest check is to:
 2. Tail your outbound webhook subscriber logs for the resulting `record:*` event.
 3. Confirm the `payload_transform` produced the shape you expected.
 
-If the third-party app supports a "test event" or "send sample webhook" button (Slack, HubSpot, GitHub all do), use that — much faster than waiting for a real change. Inbound webhooks from apps are always accepted and never count as API calls; an override only changes how Truto verifies and reshapes them.
+If the third-party app supports a "test event" or "send sample webhook" button (Slack, HubSpot, GitHub all do), use that — much faster than waiting for a real change. Inbound webhooks from apps are always accepted and never count as API calls; an override only changes how Truto verifies and reshapes them. The event Truto then delivers to your endpoint can count ([what a webhook costs](./plans-and-billing.md#what-a-webhook-costs)).
 
 ---
 

@@ -452,7 +452,7 @@ truto workflow-runs delete <id>
 
 ### Webhooks (`truto webhooks`)
 
-Outbound event delivery to your URLs. **Full CRUD.** Record and unified webhook events are free. An event about Truto's own objects (accounts, sync runs) is one billed call when delivered. Inbound webhooks from apps are always accepted and never billed. A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`.
+Outbound event delivery to your URLs. **Full CRUD.** From 1 January 2027, 00:00 UTC, an event about a changed record (`record:*`, `unified_webhook:*`) is one billed call when delivered, or free when Truto already made a counted request to fetch the record. Every other event is free. Inbound webhooks from apps are always accepted and never billed. See [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs). A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`.
 
 ```bash
 truto webhooks list

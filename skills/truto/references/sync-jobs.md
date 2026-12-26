@@ -688,7 +688,7 @@ Log retention depends on the plan ([Files & Logs](./files-and-logs.md#plan-and-l
 
 ### Webhook Events
 
-Sync job runs emit webhook events (subscribe with [Webhooks](./webhooks-and-notifications.md); these `sync_job_run:*` events count as 1 API call each when delivered, except `record` and `record_error`):
+Sync job runs emit webhook events (subscribe with [Webhooks](./webhooks-and-notifications.md); from 1 January 2027, 00:00 UTC, all of these `sync_job_run:*` events are free):
 - `sync_job_run:created` — When a run is created
 - `sync_job_run:started` — When a run starts executing
 - `sync_job_run:updated` — When a caller changes a run's `meta`, `error_handling`, `delay_between_requests_ms` or `resource_stats` (`PATCH /sync-job-run/:id`); status changes have their own events (`started`, `rate_limited`, `completed`, `failed`, and `deleted` for a stop through `DELETE`; a stop through `PATCH` with `status: "stopped"` sends `updated`)

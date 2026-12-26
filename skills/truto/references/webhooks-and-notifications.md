@@ -13,7 +13,7 @@ Three things share this page. Pick by what you need:
 
 - Webhooks, notification destinations and inbound webhooks are on every plan, Free included.
 - Inbound webhooks from a customer's app are always accepted, even when the team is over a call or spend limit. They never count as API calls.
-- Outbound events about Truto's own objects (`integrated_account:*`, `sync_job_run:*`) count as 1 API call each when delivered. Record and unified webhook events (`record:*`) are free ([what counts](./plans-and-billing.md#what-counts-as-a-call)).
+- An outbound event about a changed record (`record:*`, `unified_webhook:*`) is 1 API call when delivered. It is free when Truto already made a counted request to fetch the record: that request counts instead. Events about Truto's own objects (`integrated_account:*`) and all `sync_job_run:*` events are free. This rule starts on 1 January 2027 at 00:00 UTC ([full rule and example](./plans-and-billing.md#what-a-webhook-costs)).
 - Some plans cap webhook deliveries per UTC day. Truto never drops a delivery. It refuses new sync, workflow and daemon job runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
 - Creating more webhooks than the environment allows returns `400` with `limit_key`, `limit` and `used` (`plan_count_limit`). It does not reset by itself.
 
@@ -282,7 +282,7 @@ curl -X POST https://api.truto.one/notification-destination/test \
 
 ## Inbound Webhooks
 
-Truto can receive webhooks from integrated third-party tools and route them to your application. Your customers' apps send to Truto; Truto verifies, reshapes and forwards `record:*` events to your outbound webhook. Inbound webhooks need no plan add-on and never count as API calls.
+Truto can receive webhooks from integrated third-party tools and route them to your application. Your customers' apps send to Truto; Truto verifies, reshapes and forwards `record:*` events to your outbound webhook. Inbound webhooks need no plan add-on and never count as API calls. The `record:*` event Truto then delivers to you can count ([what a webhook costs](./plans-and-billing.md#what-a-webhook-costs)).
 
 ### How It Works
 
