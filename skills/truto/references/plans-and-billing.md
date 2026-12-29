@@ -84,7 +84,7 @@ This rule starts on 1 January 2027 at 00:00 UTC, on every plan billed by calls. 
 - A request counts when the app answers it with a 2xx. If the app refused the only request, the delivered webhook is 1 call.
 - One request can lead to several webhooks: the request counts and the webhooks are free.
 - Each endpoint counts. An event that needed no request and goes to 2 endpoints is 2 calls. If a request counted, both deliveries are free.
-- Failed attempts and test events are free. An event Truto retries counts once, when your endpoint accepts it.
+- Failed attempts and test events are free. An event Truto retries counts once, also when your endpoint receives it twice: its two log rows have the same `id`.
 - A webhook that counts is 1 call at the normal price for every app. It is never weighted, even for accounts on Truto's own Google app.
 - After Free's 25,000 calls, or past a spend limit with hard stop on, Truto refuses API calls. Webhooks still arrive and still count; past a spend limit you are still charged for them.
 - To see what counted, read `webhook_billable` on a successful delivery's log row (`GET /log?log_type=webhook`): `true` when the webhook counted as a call, `false` when it was free. On rows from before 1 January 2027, `true` marks an event about Truto's own objects.
