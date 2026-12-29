@@ -26,6 +26,7 @@ An environment is an isolated workspace that scopes all resources — integratio
 | `id`         | uuid     | Environment identifier |
 | `name`       | string   | Display name           |
 | `team_id`    | uuid     | Parent team            |
+| `sync_job_hold_runs` | integer or null | 1 to 100: how many runs in a row the environment's version 4 sync jobs keep their old saved time after a run that missed records. `null` (default) is off. See [Hold the saved time](./sync-jobs.md#hold-the-saved-time-when-a-run-misses-records) |
 | `created_at` | datetime | Creation timestamp     |
 | `updated_at` | datetime | Last update timestamp  |
 
@@ -48,6 +49,7 @@ curl -X PATCH https://api.truto.one/environment/$ENV_ID \
   "id": "9c2e...",
   "name": "Production",
   "team_id": "21a8...",
+  "sync_job_hold_runs": null,
   "created_at": "2024-01-15 10:00:00",
   "updated_at": "2024-09-01 14:32:00"
 }

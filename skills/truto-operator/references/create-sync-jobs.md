@@ -9,6 +9,7 @@
 1. **Runtime version.** New jobs are **V4** (`default_runtime_version: 4`) — the typed-DAG runtime. You must set this **explicitly**: `POST /sync-job` stamps a legacy default (currently `3`) when it's omitted, so a job created without it will *not* be V4. (Editing an *existing* job? `GET /sync-job/{id}` and match its version — see [P4 · step 1](./debug-sync-jobs.md#step-1--which-runtime-version); pre-V4 jobs use a flat request/transform list, not the V4 DAG, so compose in their shape.)
 2. **Source + destination.** Which integration/account is the source, and where the data goes — a `webhook`, a `datastore` (S3 / GCS / Azure Blob Storage / Postgres / BigQuery / Snowflake / Pinecone), or SuperQuery. Confirm they already exist (`GET /integrated-account`, `GET /webhook` / `GET /datastore`): a sync job **references** an account/destination by id from `args`, it doesn't create them.
 3. **What to pull.** Which resources/records, and whether it's a full or **incremental** (`state_key`) sync, one destination or fan-out.
+4. **What happens after a gap** (incremental jobs only). A run that loses a page or is denied a list still completes, and moves the saved time past the records it missed. Read `sync_job_hold_runs` on the environment (`GET /environment/{id}`). When it is `null`, tell the person, and offer `hold_on_lost_pages: 3` and `hold_on_denied_lists: 3` on the job's `update_state` node: the next run then reads the window again, records arrive twice, and the repeated pages are API calls. With `hold_on_lost_pages` on the job, a page that is lost in every run goes on holding the time, in 3 of every 4 runs with `3`. See [Hold the saved time](../../truto/references/sync-jobs.md#hold-the-saved-time-when-a-run-misses-records).
 
 ## Plan limits that apply
 
@@ -38,6 +39,7 @@ The full V4 config contract — the `resources` DAG, the node types (`request` /
 
 - Omitting `default_runtime_version: 4` — the job silently lands on a legacy runtime.
 - Declaring success on `POST /sync-job` without a test run — creation doesn't prove the DAG runs.
+- Extending a job with a `PATCH /sync-job/{id}` that sends only the new or changed node. `resources` is stored as sent, so every step you leave out is deleted: read the job, change the full list, send all of it, read it back.
 - Hard-coding datastore / webhook ids instead of templating them from `args`.
 - Inventing node types, placeholders, or `args` formats — read [Sync Jobs](../../truto/references/sync-jobs.md) first; never guess a config key.
 - Reusing `PATCH /sync-job-run` to "fix" a run — it isn't in your API catalog; re-run with `POST /sync-job-run` instead.
