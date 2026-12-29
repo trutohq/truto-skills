@@ -215,6 +215,8 @@ from a path or a pipe (`<(…)`); every other mode that reads it (`build --reche
 `build --continue`, `apply`, `--prepare`, `--plan`) needs a regular file and
 refuses a pipe at once.
 
+No `$eval` in any expression. Read JSON with `$jsonParse`, and stop with `<field> must be valid JSON.` when it gives `null` (see the `truto-jsonata` skill).
+
 ### Apply
 
 ```bash

@@ -254,6 +254,8 @@ Key flags:
 | `--ignore-info` | Suppress `info`-level findings from human-readable output (machine formats always include them) |
 | `--integration-config-dir <path>` | Point the `pattern_match` source at a config corpus |
 
+No `$eval` in any expression. Read JSON with `$jsonParse`, and stop with `<field> must be valid JSON.` when it gives `null` (see the `truto-jsonata` skill). In an error expression, answer an error that is not valid JSON with the provider's status and a fixed text, such as "the answer is not valid JSON". Don't put the unreadable text in the message: the caller finds it in `raw_response`.
+
 See [references/lint-and-audit.md](references/lint-and-audit.md) for the main audit sources. Every finding names its rule in `source` (`lint -o json`).
 
 ### Apply

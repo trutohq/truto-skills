@@ -446,6 +446,22 @@ $jsonParse('{"name":"Alice"}')
 
 Result: `{ name: 'Alice' }`
 
+Text that is not JSON gives `null`, not an error. Check for it, or a broken value goes on as if it were empty:
+
+```
+(
+  $fromJson := function($text, $field) {(
+    $parsed := $jsonParse($text);
+    $type($parsed) = "null" and $trim($text) != "null"
+      ? $error($field & " must be valid JSON.")
+      : $parsed
+  )};
+  $fromJson(body.filters, "filters")
+)
+```
+
+Use `$jsonParse` for every JSON text, never `$eval`.
+
 ### `$parseUrl(urlString)`
 
 Parse a URL into a [`URL` object](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL).

@@ -73,6 +73,17 @@ These rules exist because the cost of a fabricated `$` function is a silent runt
 
 5. **`$lofilter` (not `$filter`).** The lodash-style filter is named `$lofilter` to avoid shadowing JSONata's built-in `$filter`. Same for `$find` — it's a lodash-style helper that takes a key name, distinct from JSONata's predicate-based filtering.
 
+6. **Never use `$eval`.** Read JSON with `$jsonParse(text)`, which only reads data. It gives `null` when the text is not JSON, so stop there:
+
+   ```
+   $fromJson := function($text, $field) {(
+     $parsed := $jsonParse($text);
+     $type($parsed) = "null" and $trim($text) != "null"
+       ? $error($field & " must be valid JSON.")
+       : $parsed
+   )};
+   ```
+
 ## Where in Truto are JSONata expressions evaluated?
 
 See [Usage in Truto](./references/usage-in-truto.md) for the complete map with examples and exact endpoint shapes. Quick summary, grouped by subsystem:
@@ -191,7 +202,7 @@ Functions are grouped by preset. Each function points to its detailed reference.
 
 | Function | Signature | One-liner |
 |---|---|---|
-| [`$jsonParse`](./references/core-functions.md#jsonparsejsonstring) | `(jsonString)` | JSON string → value |
+| [`$jsonParse`](./references/core-functions.md#jsonparsejsonstring) | `(jsonString)` | JSON string → value, `null` when it is not JSON. Use it, never `$eval` |
 | [`$parseUrl`](./references/core-functions.md#parseurlurlstring) | `(urlString)` | URL string → `URL` object |
 | [`$parseQuery`](./references/core-functions.md#parsequeryquerystring) | `(queryString)` | Query string → object |
 | [`$stringifyQuery`](./references/core-functions.md#stringifyqueryobject) | `(object)` | Object → query string |
