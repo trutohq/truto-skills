@@ -105,7 +105,7 @@ These errors come from the team's plan, not from the provider and not from a bad
 | --- | --- | --- |
 | `429` `free_plan_call_limit` | The Free plan's 25,000 monthly calls are used (counted hourly, so a team can pass it for up to an hour). `resets_at` is the next UTC month. | Tell the person: add a card (Pay as you go), or wait for `resets_at`. Stop bulk work. |
 | `402` `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace. | Delete a connection, or add a card. |
-| `429` `truto_app_call_limit` / `400` `truto_app_connection_limit` | Free calls or connections on Truto's own Google or QuickBooks OAuth app are used. | Add a card, or use your own OAuth app. |
+| `429` `truto_app_call_limit` / `400` `truto_app_connection_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used, or the connections your team's plan allows on Truto's own app (no standard plan sets that limit). | Add a card, or use your own OAuth app. |
 | `402` `unified_add_on_required` | A catalog unified API after the 30-day trial, with no Pro. | Turn on Pro, or use the Proxy API for the same data. |
 | `402` `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain) without Pro. | Turn on Pro. |
 | `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. | Raise or remove it in Settings > Billing. |
