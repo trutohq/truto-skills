@@ -452,7 +452,7 @@ Each plan-limit body has `truto_error_code` and a message with the fix. Never re
 | --- | --- | --- |
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used (counted hourly, so a team can pass it by a little) | Stop. The person adds a card (Settings > Billing), or you wait for `resets_at` (UTC month) |
 | 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting, not at `link-tokens create`) | Delete one (`truto accounts delete <id>`) or add a card |
-| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
+| 400 `truto_app_connection_limit` | Your team's plan sets a limit on connections through Truto's own OAuth app for this integration, and it is reached. No standard plan sets one | Add a card, or connect with your own OAuth app |
 | 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. Never resets | Add a card, or use your own OAuth app |
 | 402 `unified_add_on_required` | `unified` after the trial, without Pro | Use `truto proxy` with the native resource, or turn on Pro |
 | 402 `add_on_required` | Another Pro feature without Pro | Turn on Pro |
