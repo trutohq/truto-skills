@@ -712,12 +712,23 @@ A V4 run that could not read a page, or that the app refused a list, still ends 
 1. **Version.** Read `default_runtime_version` on the sync jobs (`GET /sync-job`). The hold works on version 4 only. On versions 1 to 3 you can set it and read it back, and nothing is ever held.
 2. **Node.** The job needs an `update_state` node directly under an `event` node named `complete`. A job that saves no time has nothing to hold.
 3. **The node's own number wins.** `hold_on_lost_pages` or `hold_on_denied_lists` on the node beats the environment's setting, also when it is `0`.
-4. **Shared saved time.** Two jobs that save the same `key` under the same `state_key` undo each other's hold: the job with no gap moves the time on. Give each job its own `key`, and seed the new one with the old value (`POST /sync-job-run-state?state_key=...`; a `PATCH` on a key that doesn't exist is a `404`).
-5. **Tell the person** that the environment setting reaches every version 4 job in that environment, that their destination gets the records of a held window again (save records by `id`), and what it costs (below).
+4. **Shared saved time.** Two jobs that save the same `key` under the same `state_key` undo each other's hold: the job with no gap moves the time on. When `state_key` is a placeholder such as `{{args.state_key}}`, its value is in the `args` of the job's runs and cron triggers. Give each job its own `key`, and seed the new one with the old value (`POST /sync-job-run-state?state_key=...`; a `PATCH` on a key that doesn't exist is a `404`).
+5. **Tell the person** which jobs it reaches, that their destination gets the records of a held window again (save records by `id`), and what it costs (below).
+
+The jobs an environment setting can reach (`list` gives 25 rows unless you send `--limit`):
+
+```bash
+truto sync-jobs list --limit 5000 -o json | jq -r '.[]
+  | select(.default_runtime_version == 4)
+  | select(any(.resources[]?; .type == "update_state"))
+  | [.id, .label] | @tsv'
+```
 
 ### For a whole environment
 
 `sync_job_hold_runs`: a whole number from 1 to 100, or `null` for off (the default). `3` is a good start: up to 3 runs in a row keep the old time, and the next run with a gap saves the new one. It covers lost pages and denied lists.
+
+**Size it for an outage.** Each run that loses pages uses up one. With a job that runs every hour, `3` covers an outage of about 3 hours; with a job that runs every 15 minutes, about 45 minutes. Pick a number that covers the longest outage the person wants to survive.
 
 ```bash
 # API: on, check, off
@@ -730,17 +741,17 @@ curl -X PATCH https://api.truto.one/environment/$ENV_ID \
   -d '{"sync_job_hold_runs": null}'
 
 # CLI: on, check, off
-truto environments update $ENV_ID -b '{"sync_job_hold_runs":3}'
+truto environments update $ENV_ID -b '{"sync_job_hold_runs":3}' -o json
 truto environments get $ENV_ID -o json
-truto environments update $ENV_ID -b '{"sync_job_hold_runs":null}'
+truto environments update $ENV_ID -b '{"sync_job_hold_runs":null}' -o json
 ```
 
-- Find the ID with `GET /environment` or `truto environments list`.
+- Find the ID with `GET /environment` or `truto environments list -o json`. The CLI's table view of the list doesn't show the setting.
 - Write down the value before you change it, and read it back after. `0`, `101` or `"3"` (text) is a `400`. To turn it off, send `null`, not `0`.
 - In the CLI, use `-b`. The flag `--sync-job-hold-runs` is not in CLI 1.0.58: it answers `unknown option`.
 - Platform MCP server: `get_environment` and `update_environment`, with `id` and `body: {"sync_job_hold_runs": 3}` (needs the `platform:write` scope). If they answer `Environment not found` for an ID that `list_environments` shows, use the API or the CLI.
 - Dashboard: **Settings > Sync jobs**.
-- It changes only runs that end after you set it.
+- It changes only runs that end after you set it. Reading the value back shows that it is on; that a run really held shows only after a run with a gap ([below](#check-that-a-run-held)). Don't break a connection to test it.
 
 ### For one job
 
@@ -778,11 +789,21 @@ The same steps in the CLI (`--stdin` takes the JSON on one line, so use `jq -c`)
 truto sync-jobs get $SYNC_JOB_ID -o json > job.json
 jq -c '{resources: (.resources | map(if .type == "update_state"
   then .config += {hold_on_lost_pages: 3, hold_on_denied_lists: 3} else . end))}' job.json > body.json
-truto sync-jobs update $SYNC_JOB_ID --stdin --dry-run < body.json   # items_dropped must be []
+truto sync-jobs update $SYNC_JOB_ID --stdin --dry-run < body.json   # items_dropped must be []; it always ends with "0 sync-job(s) updated"
 truto sync-jobs update $SYNC_JOB_ID --stdin -o json < body.json
 ```
 
-To undo it, do the same steps and remove the two fields (`del(.hold_on_lost_pages, .hold_on_denied_lists)` in the `jq` line): the node then follows the environment's setting again. `0` means never hold, whatever the environment says. The Platform MCP server can't write sync jobs: use the API, the CLI or the dashboard. A setting on an `update_state` node with no `complete` event above it is a `400`.
+To undo it, read the job again and remove the two fields. The node then follows the environment's setting again:
+
+```bash
+truto sync-jobs get $SYNC_JOB_ID -o json > now.json
+jq -c '{resources: (.resources | map(if .type == "update_state"
+  then .config |= del(.hold_on_lost_pages, .hold_on_denied_lists) else . end))}' now.json > undo.json
+truto sync-jobs update $SYNC_JOB_ID --stdin -o json < undo.json > after.json
+diff <(jq -S .resources job.json) <(jq -S .resources after.json) && echo "steps are as before"
+```
+
+Only `updated_at` stays changed. `0` means never hold, whatever the environment says. The Platform MCP server can't write sync jobs: use the API, the CLI or the dashboard. A setting on an `update_state` node with no `complete` event above it is a `400`.
 
 ### Check that a run held
 
@@ -807,16 +828,18 @@ truto sync-job-runs list --sync-job-id $SYNC_JOB_ID --limit 5000 \
 | `denied_lists` | `[{ resource, method, status, count }]`: lists the app refused, for example with a `403`. `[]` is none |
 | `held_state` | One entry for each saved value the run held or let go. `null`: nothing was held |
 
-In a `held_state` entry, `held: true` with `held_runs: 1` and `max_runs: 3` means that the run kept the old time, for the first of at most 3 runs. `held: false` means that the limit was reached and the new time was saved. `because` names the gap. It can appear shortly after `status` turns `completed`; the `sync_job_run:completed` event always carries it.
+In a `held_state` entry, `held: true` with `held_runs: 1` and `max_runs: 3` means that the run kept the old time, for the first of at most 3 runs. `held: false` means that the limit was reached and the new time was saved. `because` names the gap. `settled: true` means that the lists that failed all through the hold no longer hold the time, until they work again. `held_until` is set only for a run that read nothing and lost no page: the latest moment the time moves on. `held_state` can appear shortly after `status` turns `completed`; the `sync_job_run:completed` event always carries it.
 
-A run with a gap and `held_state: null`: the setting was off when the run ended, the job is not on version 4, the node's own number is `0`, the job has no `update_state` node directly under `complete` (or its `run_if` was false), or that list already used up its limit. More: [Why does a run have no held time?](https://truto.one/docs/guides/sync-jobs/v4-reference#why-does-a-run-have-no-held-time)
+Then read the saved time itself: `GET /sync-job-run-state?state_key=<key>` (or `truto sync-job-run-states list --state-key <key> -o json`). If a run says `held: true` but the time is newer than that run's window, another job with the same `state_key` and `key` moved it.
+
+A run with a gap and `held_state: null`: the setting was off when the run ended, the job is not on version 4, the node's own number is `0`, the job has no `update_state` node directly under `complete` (or its `run_if` was false), or that list already used up its limit. The same list in the docs: [Why does a run have no held time?](https://truto.one/docs/guides/sync-jobs/v4-reference#why-does-a-run-have-no-held-time)
 
 ### What it costs, and what it does not do
 
 - **Calls.** Each held run makes the next run read its window again, and each page of it is an API call. Runs with no gap cost nothing extra. Measured on one large workload with `3`: about 0.03% more calls when only denied lists (`403`) held, about 2.6% over two weeks when lost pages held too, and up to about 10% on a day the app was down.
 - **A list the account may never read** repeats its window for up to the number you set, once. It then stops holding until the app lets a run read it.
 - **After the limit, the time moves on.** The records of the lost window are not read again by themselves. To get them, set the saved time back for one run ([Sync Job Run State](#sync-job-run-state)), or run a backfill job.
-- **A run that read no records and lost no page** doesn't use up the number. It can hold for up to 14 days, or with no end while the account never had a first good read.
+- **A run in which the app denied everything** (it read no records and lost no page) doesn't use up the number: the time can stay for up to 14 days, and for an account that never had a good read, until its first one. An outage is not this case: a run that lost pages always uses up one.
 - **It does not give access.** For a `403`, the person still has to fix the scope or permission in the app.
 
 ---
