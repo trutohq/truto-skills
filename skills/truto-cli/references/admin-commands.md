@@ -217,7 +217,11 @@ Isolated scopes within a team (Free and Pay as you go: 3 environments, more on r
 truto environments list
 truto environments get <id>
 truto environments update <id> -b '{"name":"Production"}'
+truto environments update <id> -b '{"sync_job_hold_runs":3}'     # hold the saved time after a run that missed records
+truto environments update <id> -b '{"sync_job_hold_runs":null}'  # turn it off
 ```
+
+`sync_job_hold_runs` (1 to 100, or `null`) reaches every version 4 sync job in the environment. Read [Hold the saved time](../../truto/references/sync-jobs.md#hold-the-saved-time-when-a-run-misses-records) before you set it. Use `-b`: the flag `--sync-job-hold-runs` is not in CLI 1.0.58.
 
 Your API token is scoped to one environment — you never need to pass `environment_id`.
 
