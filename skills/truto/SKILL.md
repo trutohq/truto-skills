@@ -393,7 +393,7 @@ All API requests use Bearer token authentication. The API token is server-side o
 
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| [Sync Jobs](./references/sync-jobs.md)                                   | Sync jobs, runs, cron triggers, templates, run state                                    |
+| [Sync Jobs](./references/sync-jobs.md)                                   | Sync jobs, runs, cron triggers, templates, run state; runs that say `completed` but missed records, and how to hold the saved time |
 | [Webhooks & Notifications](./references/webhooks-and-notifications.md)   | Webhooks, notification destinations, inbound webhooks                                   |
 | [Datastores](./references/datastores.md)                                 | External storage destinations (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output |
 | [Workflows](./references/workflows.md)                                   | Event-driven automations triggered by Truto events                                      |
