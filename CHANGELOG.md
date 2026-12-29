@@ -10,6 +10,8 @@ Dates are `YYYY-MM-DD`.
 
 ### Changed
 
+- `skills/truto/references/authoring-integrations.md`, `connection-flow.md`, `integrated-account-context.md` — The new `linked_device` setting connects an account by linking the app on a person's phone: what the connect UI shows, its three `truto_device_*` errors, and `context.truto_linked_device`. Only Truto can set it, and no catalog integration uses it yet.
+
 - `skills/truto/SKILL.md`, `references/plans-and-billing.md`, `references/core-resources.md`, `skills/truto-cli/SKILL.md`, `references/querying-data.md`, `skills/truto-link-sdk/SKILL.md`, `skills/truto-operator/references/error-and-evidence-model.md` — The Free plan has no separate limit on connections through Truto's own Google and QuickBooks OAuth apps (it was 3 each): they count toward the 25 active connections. `400 truto_app_connection_limit` stays for a team whose plan sets such a limit.
 
 - `skills/truto-jsonata/SKILL.md`, `references/core-functions.md`, `skills/truto-integrations-build/SKILL.md`, `skills/truto-unified-mappings/SKILL.md` — Read JSON text with `$jsonParse`, never with `$eval`. `$jsonParse` gives `null` when the text is not JSON; the skills show a small function that stops with a clear message instead.

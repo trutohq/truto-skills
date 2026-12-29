@@ -352,6 +352,8 @@ patchedContext = { ...protectedFieldsFromExisting, ...yourPatchPayload }
 
 OAuth context gets additional protection on the PATCH endpoint — if the existing account has `context.oauth`, the stored `context.oauth` is kept and the incoming `context.oauth` is ignored.
 
+`context.truto_linked_device` (`phone_number`, `name`, `linked_at`) says whose phone an account is linked to, for an integration with `linked_device`. Only Truto writes it. Read it to show which number is connected. No catalog integration uses it yet.
+
 ## Environment Variables
 
 The `context.environment_variables` key is a virtual field — it is **not stored** in the integrated account's context. Instead, it is injected at read time from the environment integration's `override.environment_variables` configuration.
