@@ -19,7 +19,7 @@ steps:
         query:
           sync_job_id: '{{ctx.sync_job_id}}'
           limit: 5
-          sort: '-created_at'
+          'sort_by[created_at]': desc
   - id: poll_latest_run
     label: Wait for latest run to finish
     poll:
@@ -28,8 +28,8 @@ steps:
       query:
         sync_job_id: '{{ctx.sync_job_id}}'
         limit: 1
-        sort: '-created_at'
-      status_field: body.results.0.status
+        'sort_by[created_at]': desc
+      status_field: body.result.0.status
       terminal_values:
         - completed
         - failed
@@ -46,4 +46,4 @@ steps:
         query:
           sync_job_id: '{{ctx.sync_job_id}}'
           limit: 1
-          sort: '-created_at'
+          'sort_by[created_at]': desc
