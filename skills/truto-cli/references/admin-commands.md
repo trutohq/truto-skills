@@ -217,7 +217,11 @@ Isolated scopes within a team (Free and Pay as you go: 3 environments, more on r
 truto environments list
 truto environments get <id>
 truto environments update <id> -b '{"name":"Production"}'
+truto environments update <id> -b '{"sync_job_hold_runs":3}'     # hold the saved time after a run that missed records
+truto environments update <id> -b '{"sync_job_hold_runs":null}' -o json  # turn it off; -o json shows null
 ```
+
+`sync_job_hold_runs` (1 to 100, or `null`) reaches every version 4 sync job in the environment. Read [Hold the saved time](../../truto/references/sync-jobs.md#hold-the-saved-time-when-a-run-misses-records) before you set it. Use `-b`: the flag `--sync-job-hold-runs` is not in CLI 1.0.58.
 
 Your API token is scoped to one environment — you never need to pass `environment_id`.
 
@@ -348,7 +352,7 @@ Declarative data-sync pipeline definitions. **Full CRUD.** Sync jobs work on eve
 truto sync-jobs list
 truto sync-jobs list --integration_name hubspot
 truto sync-jobs get <id>
-truto sync-jobs create -b '{"label":"Sync Contacts","integration_name":"hubspot","resources":{...},"default_runtime_version":2}'
+truto sync-jobs create -b '{"label":"Sync Contacts","integration_name":"hubspot","resources":[...],"default_runtime_version":4}'
 truto sync-jobs update <id> -b '{"label":"Updated Label"}'
 truto sync-jobs delete <id>
 ```
@@ -357,7 +361,7 @@ truto sync-jobs delete <id>
 
 **Filters:** `--integration_name`
 
-**Create fields:** `label` (required), `integration_name` (required), `resources` (JSON), `default_runtime_version` (number, default: 2)
+**Create fields:** `label` (required), `integration_name` (required), `resources` (JSON list), `default_runtime_version` (number). Always send `4`: without it the job gets a legacy version.
 
 ### Sync Job Runs (`truto sync-job-runs`)
 
@@ -371,7 +375,7 @@ truto sync-job-runs create -b '{"sync_job_id":"...","integrated_account_id":"...
 truto sync-job-runs delete <id>
 ```
 
-**Filters:** `--sync_job_id`, `--integrated_account_id`
+**Filters:** `--sync_job_id`, `--integrated_account_id`. Version 4 runs are not found by `--integrated_account_id`: filter those by `--sync_job_id`. The list is not in time order. A run that says `completed` can have missed records: see [Check that a run held](../../truto/references/sync-jobs.md#check-that-a-run-held).
 
 Both `sync_job_id` and `integrated_account_id` are required when creating a run.
 
@@ -412,7 +416,7 @@ Reusable pipeline blueprints. **Full CRUD.**
 ```bash
 truto sync-job-templates list
 truto sync-job-templates get <id>
-truto sync-job-templates create -b '{"label":"CRM Sync","resources":{...},"default_runtime_version":2,"integration_name":"hubspot"}'
+truto sync-job-templates create -b '{"label":"CRM Sync","resources":[...],"default_runtime_version":4,"integration_name":"hubspot"}'
 truto sync-job-templates update <id> -b '{"label":"Updated Template"}'
 truto sync-job-templates delete <id>
 ```

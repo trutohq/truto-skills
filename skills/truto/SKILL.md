@@ -51,7 +51,7 @@ Truto's own errors carry `truto_error_code`. Branch on it, not on the message.
 | 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). Wait `Retry-After` (10), then retry |
 | 402 `unified_add_on_required` | Unified API without Pro, after the trial. Use the Proxy API, or ask the person to turn on Pro |
 | 402 `add_on_required` | Another Pro feature without Pro. Ask the person to turn on Pro |
-| 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free, 14 days unpaid, or the cap on Truto's own Google or QuickBooks app. Shown when the end user finishes connecting. Needs a card or payment in the dashboard; for `truto_app_connection_limit`, the developer can also connect with their own OAuth app |
+| 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free, 14 days unpaid, or a limit your team's plan sets on Truto's own OAuth app (no standard plan does). Shown when the end user finishes connecting. Needs a card or payment in the dashboard; for `truto_app_connection_limit`, the developer can also connect with their own OAuth app |
 | 401 with `truto_is_remote_error: true` | The app rejected the account's credentials (`needs_reauth`). Reconnect it (see [Connection Flow](./references/connection-flow.md#reconnecting-an-existing-account)) |
 | 401 without `truto_is_remote_error` | The caller's Truto API token is wrong. Check `TRUTO_API_TOKEN` and its environment |
 | 403 with `truto_error_insight.forbidden_error.value.missing_scopes` | Reconnect the account with the added scopes |
@@ -393,7 +393,7 @@ All API requests use Bearer token authentication. The API token is server-side o
 
 | Document                                                                 | Topics                                                                                  |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| [Sync Jobs](./references/sync-jobs.md)                                   | Sync jobs, runs, cron triggers, templates, run state                                    |
+| [Sync Jobs](./references/sync-jobs.md)                                   | Sync jobs, runs, cron triggers, templates, run state; runs that say `completed` but missed records, and how to hold the saved time |
 | [Webhooks & Notifications](./references/webhooks-and-notifications.md)   | Webhooks, notification destinations, inbound webhooks                                   |
 | [Datastores](./references/datastores.md)                                 | External storage destinations (S3, GCS, Azure Blob Storage, Postgres, BigQuery, Snowflake, Pinecone) for sync job output |
 | [Workflows](./references/workflows.md)                                   | Event-driven automations triggered by Truto events                                      |

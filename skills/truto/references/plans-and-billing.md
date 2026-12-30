@@ -22,7 +22,7 @@ For an agent working for a person with no account: the person runs `truto signup
 
 | Plan | Price | What it gives |
 |---|---|---|
-| Free | $0, no card, no time limit | 25,000 API calls a month, up to 25 connections (3 each on Truto's Google and QuickBooks apps), every integration, Proxy API, MCP servers, sync jobs, webhooks, custom integrations with the CLI, your own OAuth apps, branded Connect UI (logo, colors, fonts, CSS), 3 environments, 7-day logs, US or EU data residency, community support. A 30-day trial of Pro and unified APIs. |
+| Free | $0, no card, no time limit | 25,000 API calls a month, up to 25 connections (accounts on Truto's own Google and QuickBooks apps included), every integration, Proxy API, MCP servers, sync jobs, webhooks, custom integrations with the CLI, your own OAuth apps, branded Connect UI (logo, colors, fonts, CSS), 3 environments, 7-day logs, US or EU data residency, community support. A 30-day trial of Pro and unified APIs. |
 | Pay as you go | 25,000 calls free every month, then $5 per 100,000 | No cap on calls, unlimited connections at $0, $50 prepaid top-ups (buys 1M calls) that never expire, 30-day logs, static IPs for allowlisting, email support, usage alerts and spend limits, Truto's Google and QuickBooks apps with no cap. No contract. |
 | Pro add-on | +$499 a month on any paid plan, billed only for months it is on | No Truto branding (white-label Connect UI), your own OAuth redirect domain, all 29 unified APIs, your own unified models (mapping editor, version history), sync to your own datastore, connection secrets in your own key store (for example AWS KMS), SAML SSO, SCIM, HIPAA BAA, log streaming (Datadog, Splunk, OTLP), 90-day logs, more environments on request, a shared Slack channel with Truto engineers, prioritized builds and feature requests, app-review and migration help. |
 | Enterprise | From $30,000 a year (usage counts toward it) | Everything in Pro. $5 per 100,000 calls up to 10M a month, $3.50 from 10M to 100M, $2.50 above 100M (not on Google or QuickBooks app calls). Dedicated engineer, single-tenant multi-region deployment, self-hosting, source-available code, security reviews, uptime SLA, custom log retention, unlimited environments, annual invoicing. |
@@ -46,7 +46,7 @@ The Proxy API is on every plan, so default to it when the person has no Pro. Sug
 
 - A team admin adds a card in the dashboard: **Settings > Billing** (https://app.truto.one/settings/billing). That moves the team from Free to Pay as you go and verifies the team.
 - Adding a card charges nothing by itself. When the team first owes money, Truto charges $50 of credit, then tops up when the balance runs low. The balance never expires.
-- A spend limit sends alerts at 80% and 100%; a hard stop is optional and stops API calls only. Inbound webhooks are always accepted, and webhooks to your endpoint keep arriving and keep counting.
+- A spend limit sends alerts at 80% and 100%; a hard stop is optional: Truto then refuses API calls, and new sync job and workflow runs do not start. Inbound webhooks are always accepted, and webhooks to your endpoint keep arriving and keep counting.
 - Team admins get emails at 80% and 100% of the Free limits.
 
 ### Billing steps to give the person
@@ -66,7 +66,7 @@ After a change, retry the call that failed. A new add-on can take up to a minute
 
 - Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free.
 - A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts; a retry counts only if it succeeds.
-- A webhook about a changed record (`record:*`, `unified_webhook:*`) is 1 call when delivered, or free when Truto already made a counted request to fetch the record. Every other webhook is free. See [What a webhook costs](#what-a-webhook-costs).
+- From 1 January 2027, 00:00 UTC, a webhook about a changed record (`record:*`, `unified_webhook:*`) is 1 call when delivered, or free when Truto already made a counted request to fetch the record. Every other webhook is free. See [What a webhook costs](#what-a-webhook-costs).
 - Token refreshes, connecting an account, inbound webhooks and requests Truto refuses before sending never count.
 - A connection is one third-party account linked in any environment. Connections are free.
 
@@ -85,8 +85,9 @@ This rule starts on 1 January 2027 at 00:00 UTC, on every plan billed by calls. 
 - One request can lead to several webhooks: the request counts and the webhooks are free.
 - Each endpoint counts. An event that needed no request and goes to 2 endpoints is 2 calls. If a request counted, both deliveries are free.
 - Failed attempts and test events are free. An event Truto retries counts once, also when your endpoint receives it twice: its two log rows have the same `id`.
+- A `record:meta` event is 1 call too. When it says that Truto couldn't send a change (`raw_event_type` `record_unavailable`), it is free if a request for that change counted, or if Truto already tried to deliver the change.
 - A webhook that counts is 1 call at the normal price for every app. It is never weighted, even for accounts on Truto's own Google app.
-- After Free's 25,000 calls, or past a spend limit with hard stop on, Truto refuses API calls. Webhooks still arrive and still count; past a spend limit you are still charged for them.
+- After Free's 25,000 calls, or past a spend limit with hard stop on, Truto refuses API calls, and new sync job and workflow runs do not start. Webhooks still arrive and still count; past a spend limit you are still charged for them.
 - To see what counted, read `webhook_billable` on a successful delivery's log row (`GET /log?log_type=webhook`): `true` when the webhook counted as a call, `false` when it was free. On rows from before 1 January 2027, `true` marks an event about Truto's own objects.
 
 Example, one month on Pay as you go with 205,000 webhooks delivered to one endpoint:
@@ -157,13 +158,13 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 
 | Status, `truto_error_code` | Meaning | Fix |
 |---|---|---|
-| 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Counted hourly, so a team can go over for up to an hour. `resets_at` is the start of the next UTC month. Webhooks still arrive and still count | Add a card (Pay as you go), or wait for `resets_at` |
+| 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Counted hourly, so a team can go over for up to an hour. `resets_at` is the start of the next UTC month. New sync job and workflow runs do not start. Webhooks still arrive and still count | Add a card (Pay as you go), or wait for `resets_at` |
 | 402 `free_plan_connection_limit` | Over 25 active connections on Free, after a 7-day grace | Delete a connection, or add a card |
-| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks OAuth apps | Add a card, or connect with your own OAuth app |
+| 400 `truto_app_connection_limit` | Your team's plan sets a limit on connections through Truto's own OAuth app for this integration, and it is reached. No standard plan sets one | Add a card, or connect with your own OAuth app |
 | 429 `truto_app_call_limit` | The free calls on Truto's Google or QuickBooks app are used | Add a card, or connect with your own OAuth app |
 | 402 `unified_add_on_required` | A catalog unified API after the 30-day trial, without Pro | Turn on Pro in Settings > Billing, or call the app through the Proxy API |
 | 402 `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, own key store, custom unified models, custom OAuth callback domain) without Pro | Turn on Pro in Settings > Billing |
-| 429 `spend_limit_reached` | The team's own spend limit, with hard stop on. Webhooks still arrive and are still charged | Raise or remove the limit in Settings > Billing |
+| 429 `spend_limit_reached` | The team's own spend limit, with hard stop on. New sync job and workflow runs do not start. Webhooks still arrive and are still charged | Raise or remove the limit in Settings > Billing |
 | 402 `truto_app_balance_empty` | A top-up failed and the balance is empty. After 3 US business days, Google and QuickBooks calls on Truto's apps stop; other calls keep running | Update the card in Settings > Billing |
 | 402 `billing_restricted` | The balance has been unpaid for 14 days. New connections are paused; existing ones keep working | Pay or update the card in Settings > Billing |
 | 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). `Retry-After: 10` | Wait `Retry-After`, then retry |

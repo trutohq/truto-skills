@@ -92,7 +92,7 @@ You do not hold complete Truto knowledge in context. **Never invent** field name
 | Investigation concluded; a config/mapping/account change is needed | [P1 · Make a safe admin change](./references/safe-admin-changes.md) |
 | A `/proxy/{resource}` call returns an error or unexpected output | [P2 · Debug a proxy API error](./references/debug-proxy-api.md) |
 | A `/unified/{model}/{resource}` call errors, or returns wrong/missing data | [P3 · Debug a unified API / mapping issue](./references/debug-unified-api.md) |
-| A sync job failed, stalled, rate-limited, or the destination got nothing | [P4 · Debug a sync job](./references/debug-sync-jobs.md) |
+| A sync job failed, stalled, rate-limited, says `completed` but records are missing, or the destination got nothing | [P4 · Debug a sync job](./references/debug-sync-jobs.md) |
 | The customer's endpoint isn't receiving webhook/event deliveries | [P5 · Debug webhook delivery](./references/debug-webhook-delivery.md) |
 | 401/403, "needs reauth", validation/post-install error, "connection stopped" | [P6 · Diagnose an integrated account](./references/diagnose-integrated-account.md) |
 | An **MCP tool call** errors, returns nothing, or returns unexpected output | [P8 · Debug an MCP tool call](./references/debug-mcp-tool-call.md) |
@@ -116,7 +116,7 @@ P0 and P1 are the **spine**: P0 routes a vague report to the right surface playb
 | --- | --- |
 | [P2 · Debug a proxy API error](./references/debug-proxy-api.md) | Provider-native pass-through failures: Truto-side vs provider-side, casing, scopes, status-code branches. |
 | [P3 · Debug a unified API / mapping issue](./references/debug-unified-api.md) | Hard errors vs data-shape problems; the 3-layer mapping; which layer is responsible; the wholesale-replace gotcha. |
-| [P4 · Debug a sync job](./references/debug-sync-jobs.md) | Run status + stop-point + cause class; rate-limit self-heal; the 5-minute stuck threshold; cron misses. |
+| [P4 · Debug a sync job](./references/debug-sync-jobs.md) | Run status + stop-point + cause class; a `completed` run that missed records, and how to hold its saved time; rate-limit self-heal; the 5-minute stuck threshold; cron misses. |
 | [P5 · Debug webhook delivery](./references/debug-webhook-delivery.md) | Exists/active/subscribed → attempted → accepted-by-endpoint; reading the customer endpoint's response. |
 | [P6 · Diagnose an integrated account](./references/diagnose-integrated-account.md) | Account status + reason + who must act; why the fix is almost always an end-user reconnect, not an admin write. |
 | [P8 · Debug an MCP tool call](./references/debug-mcp-tool-call.md) | MCP tools as thin wrappers over proxy/unified calls: not-exposed vs broken, token/scope, argument-schema mismatch, and when it's really the underlying call. |

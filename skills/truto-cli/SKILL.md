@@ -30,7 +30,7 @@ Errors you can see in CLI output (the body has `truto_error_code`). Never retry 
 | --- | --- |
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Tell the person to add a card (Pay as you go), or wait for `resets_at` (start of the UTC month). Stop bulk work. |
 | 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting or on `POST /integrated-account`, not at `link-tokens create`). Delete a connection with `truto accounts delete <id>`, or add a card. |
-| 400 `truto_app_connection_limit` | Free allows 3 connections each on Truto's own Google and QuickBooks apps. Add a card, or connect with your own OAuth app. |
+| 400 `truto_app_connection_limit` | Your team's plan sets a limit on connections through Truto's own OAuth app for this integration, and it is reached. No standard plan sets one. Add a card, or connect with your own OAuth app. |
 | 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. It never resets. Add a card, or use your own OAuth app. |
 | 402 `unified_add_on_required`, `add_on_required` | The command needs Pro. Use `truto proxy` instead, or turn on Pro in the dashboard. |
 | 429 `spend_limit_reached` | The team's hard spend limit is hit. Raise it in Settings > Billing. |

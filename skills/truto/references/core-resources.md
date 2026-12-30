@@ -26,6 +26,7 @@ An environment is an isolated workspace that scopes all resources — integratio
 | `id`         | uuid     | Environment identifier |
 | `name`       | string   | Display name           |
 | `team_id`    | uuid     | Parent team            |
+| `sync_job_hold_runs` | integer or null | 1 to 100: how many runs in a row the environment's version 4 sync jobs keep their old saved time after a run that missed records. `null` (default) is off. See [Hold the saved time](./sync-jobs.md#hold-the-saved-time-when-a-run-misses-records) |
 | `created_at` | datetime | Creation timestamp     |
 | `updated_at` | datetime | Last update timestamp  |
 
@@ -48,6 +49,7 @@ curl -X PATCH https://api.truto.one/environment/$ENV_ID \
   "id": "9c2e...",
   "name": "Production",
   "team_id": "21a8...",
+  "sync_job_hold_runs": null,
   "created_at": "2024-01-15 10:00:00",
   "updated_at": "2024-09-01 14:32:00"
 }
@@ -195,7 +197,7 @@ POST is idempotent — if the integration is already installed, the existing rec
 
 An integrated account (also called a connection) is a connected instance of an integration for a specific tenant (your end-user). It holds credentials, configuration, and connection status.
 
-- Connections are free. Free allows up to 25 active connections (3 each on Truto's Google and QuickBooks apps); Pay as you go has no limit. Over the limit, a new connection gets `402 free_plan_connection_limit` (after a 7-day grace). `402 billing_restricted` pauses new connections after 14 days unpaid; existing accounts keep working.
+- Connections are free. Free allows up to 25 active connections (accounts on Truto's own Google and QuickBooks apps included); Pay as you go has no limit. Over the limit, a new connection gets `402 free_plan_connection_limit` (after a 7-day grace). `402 billing_restricted` pauses new connections after 14 days unpaid; existing accounts keep working.
 - Every call to an app for the account (unified, proxy, custom, MCP, sync job) is one API call per successful request. Rate limit: 50 requests per 10 s per integrated account, `429` with `Retry-After` above it.
 - Truto refreshes OAuth tokens 1 to 3 minutes before expiry, one refresh per account under a lock. You do not need to refresh them. An account with bad credentials goes to an error status: reconnect it ([Connection Flow](./connection-flow.md#reconnecting-an-existing-account)).
 - Credentials are AES-256 encrypted, or kept in your own key store (Pro).
