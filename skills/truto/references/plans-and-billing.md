@@ -88,6 +88,7 @@ This rule starts on 1 January 2027 at 00:00 UTC, on every plan billed by calls. 
 - A `record:meta` event is 1 call too. When it says that Truto couldn't send a change (`raw_event_type` `record_unavailable`), it is free if a request for that change counted, or if Truto already tried to deliver the change.
 - A webhook that counts is 1 call at the normal price for every app. It is never weighted, even for accounts on Truto's own Google app.
 - After Free's 25,000 calls, or past a spend limit with hard stop on, Truto refuses API calls, and new sync job and workflow runs do not start. Webhooks still arrive and still count; past a spend limit you are still charged for them.
+- A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours. Later events are kept as `failed` for up to 48 hours, and are free. `last_error` on `GET /webhook-event?status=failed` gives the limit and when deliveries start again. Resend them then with `POST /webhook-event/resend`. Adding a card lifts the limit.
 - To see what counted, read `webhook_billable` on a successful delivery's log row (`GET /log?log_type=webhook`): `true` when the webhook counted as a call, `false` when it was free. On rows from before 1 January 2027, `true` marks an event about Truto's own objects.
 
 Example, one month on Pay as you go with 205,000 webhooks delivered to one endpoint:

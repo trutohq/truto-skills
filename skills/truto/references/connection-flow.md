@@ -196,6 +196,10 @@ const { link_token: linkToken } = await response.json();
 
 Reconnecting may switch sign-in method: the connect UI offers whatever methods the integration still has, and the account's `authentication_method` follows the one the end user picks. So `POST /link-token` with `integrated_account_id` is refused only when *nothing* on the integration can connect — every method it has is a bring-your-own-app one (OAuth 2.0, AWS STS) whose app credentials are not configured in that environment. It answers `400` with `truto_error_code: "app_credentials_not_configured"`; the body also carries `integration`, `environment_integration_id` and `authentication_methods`. This is not something the end user can fix and not a retry case: the customer's admin adds the credentials in the integration's **Configuration** tab (**Use your own OAuth settings**; **Use your own signing credentials** for AWS STS) or enables another method. Branch on the code, surface it to an admin, and do not show the end user a reconnect prompt for it. A token minted with `tenant_id` alone is never refused for this reason; the connect UI leaves such integrations out of its list instead.
 
+### When a phone is linked
+
+For an integration with `linked_device` (only Truto can set it, and no catalog integration uses it yet), the connect UI shows a QR code or an 8-character code for the person's phone, and handles these refusals itself: `truto_device_not_linked` (`400`, start again), `truto_device_other_number` (`409`, the account was connected with another number: link that phone, or connect the new number as a new account) and `truto_device_login_limit` (`429`: a team can have 4 people linking a phone at once, so wait for `Retry-After`). When the person removes the linked device on the phone, the next API call gets a `401`, the account moves to `needs_reauth`, and `integrated_account:authentication_error` is sent. Reconnect it as described above, with the same number.
+
 ### Reconnection Lifecycle
 
 The lifecycle is the same as a new connection:
