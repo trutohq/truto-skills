@@ -37,7 +37,7 @@ An agent cannot read or change billing: `/billing/*` answers `403` to an API tok
 
 ### What counts as an API call
 
-Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free, but do not loop a failing call: fix the cause first. A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts. Token refreshes, connecting an account and inbound webhooks never count. Full rules: [Plans and Billing](./references/plans-and-billing.md#what-counts-as-a-call). Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
+Each request Truto sends to an app for you that the app answers with a 2xx. A failed request is free, but do not loop a failing call: fix the cause first. A unified call, MCP tool call or sync job that sends 3 requests is 3 calls. Every successful page counts. Token refreshes, connecting an account and inbound webhooks never count. From 1 January 2027, 00:00 UTC, a webhook about a changed record is 1 call when delivered, or free when Truto already made a counted request to fetch the record; every other webhook is free. Full rules: [Plans and Billing](./references/plans-and-billing.md#what-counts-as-a-call). Before a big export, sync or load test on Free, warn the person that it spends the 25,000 monthly calls.
 
 ### Errors to handle in every integration
 

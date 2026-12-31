@@ -106,7 +106,7 @@ Prices and limits live at https://truto.one/pricing. The skills' plan reference 
 | Pro add-on (+$499 a month) | All unified APIs, white-label Connect UI, your own datastore, SSO, SCIM, 90-day logs |
 | Enterprise (from $30,000 a year) | Volume pricing, single-tenant or self-hosted deployment, uptime SLA |
 
-An API call is each request Truto sends to an app for you that the app answers with a 2xx. Do not loop a failing call: fix the cause first. Adding a card in Settings > Billing moves a team to Pay as you go and verifies the team. Plan-limit errors (`402` and `429` with a `truto_error_code`) are listed in the plans reference and in the `truto-operator` error model.
+An API call is each request Truto sends to an app for you that the app answers with a 2xx. From 1 January 2027, 00:00 UTC, a webhook about a changed record is also 1 call when delivered, or free when Truto already made a counted request to fetch the record. Do not loop a failing call: fix the cause first. Adding a card in Settings > Billing moves a team to Pay as you go and verifies the team. Plan-limit errors (`402` and `429` with a `truto_error_code`) are listed in the plans reference and in the `truto-operator` error model.
 
 ## Resources
 
