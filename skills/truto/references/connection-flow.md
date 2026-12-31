@@ -198,7 +198,7 @@ Reconnecting may switch sign-in method: the connect UI offers whatever methods t
 
 ### When a phone is linked
 
-For an integration with `linked_device` (only Truto can set it, and no catalog integration uses it yet), the connect UI shows a QR code or an 8-character code for the person's phone, and handles these refusals itself: `truto_device_not_linked` (`400`, start again), `truto_device_other_number` (`409`, the account was connected with another number: link that phone, or connect the new number as a new account) and `truto_device_login_limit` (`429`, wait for `Retry-After`). When the person removes the linked device on the phone, the next API call gets a `401`, the account moves to `needs_reauth`, and `integrated_account:authentication_error` is sent. Reconnect it as described above, with the same number.
+For an integration with `linked_device` (only Truto can set it, and no catalog integration uses it yet), the connect UI shows a QR code or an 8-character code for the person's phone, and handles these refusals itself: `truto_device_not_linked` (`400`, start again), `truto_device_other_number` (`409`, the account was connected with another number: link that phone, or connect the new number as a new account) and `truto_device_login_limit` (`429`: a team can have 4 people linking a phone at once, so wait for `Retry-After`). When the person removes the linked device on the phone, the next API call gets a `401`, the account moves to `needs_reauth`, and `integrated_account:authentication_error` is sent. Reconnect it as described above, with the same number.
 
 ### Reconnection Lifecycle
 
