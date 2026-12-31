@@ -103,12 +103,12 @@ These errors come from the team's plan, not from the provider and not from a bad
 
 | Status, `truto_error_code` | Meaning | What to do |
 | --- | --- | --- |
-| `429` `free_plan_call_limit` | The Free plan's 25,000 monthly calls are used (counted hourly, so a team can pass it for up to an hour). `resets_at` is the next UTC month. | Tell the person: add a card (Pay as you go), or wait for `resets_at`. Stop bulk work. |
+| `429` `free_plan_call_limit` | The Free plan's 25,000 monthly calls are used (counted hourly, so a team can pass it for up to an hour). `resets_at` is the next UTC month. New sync job and workflow runs do not start. Webhooks still arrive and still count. | Tell the person: add a card (Pay as you go), or wait for `resets_at`. Stop bulk work. |
 | `402` `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace. | Delete a connection, or add a card. |
 | `429` `truto_app_call_limit` / `400` `truto_app_connection_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used, or the connections your team's plan allows on Truto's own app (no standard plan sets that limit). | Add a card, or use your own OAuth app. |
 | `402` `unified_add_on_required` | A catalog unified API after the 30-day trial, with no Pro. | Turn on Pro, or use the Proxy API for the same data. |
 | `402` `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain) without Pro. | Turn on Pro. |
-| `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. | Raise or remove it in Settings > Billing. |
+| `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. New sync job and workflow runs do not start. Webhooks still arrive and are still charged. | Raise or remove it in Settings > Billing. |
 | `402` `truto_app_balance_empty` | A top-up failed and the balance is empty. Truto's Google and QuickBooks app calls stop; other calls keep running. | Update the card. |
 | `402` `billing_restricted` | 14 days unpaid. New connections pause; existing ones keep working. | Pay or update the card. |
 | `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. | Back off. |
@@ -123,7 +123,7 @@ Billing is dashboard work for a team admin. You call as the person's dashboard s
 
 - A call is one request Truto sends to an app for you that the app answers with a 2xx. Do not loop a failing call: fix the cause first.
 - A unified call, an MCP tool call or a sync run that sends 3 requests is 3 calls. Each successful page counts.
-- A webhook event about Truto's own objects (accounts, sync runs) is 1 call when delivered. Record and unified webhook events are free.
+- From 1 January 2027, 00:00 UTC, a webhook about a changed record (`record:*`, `unified_webhook:*`) is 1 call when delivered, or free when Truto already made a counted request to fetch the record. One request can lead to several free webhooks. Every other webhook is free. Full rule: [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs).
 - Token refreshes, connecting an account, inbound webhooks and requests Truto refuses before sending never count.
 - Truto's own Google OAuth app uses weighted calls (most weigh 1, some weigh 2). QuickBooks reads on Truto's app are priced higher. On your own OAuth app, every call is a normal call.
 
