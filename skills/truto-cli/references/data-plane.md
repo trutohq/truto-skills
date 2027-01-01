@@ -369,6 +369,8 @@ Default output format is `json` (not `table`).
 
 Run several resource operations for one account in a single request. Each operation that the app answers with a 2xx is a billed call, the same as if you ran it alone.
 
+On a Free team that isn't verified, a batch stops after 100 requests to the app or 60 s with `402` `free_plan_batch_limit`. Send only the rest in a new batch, never the whole batch again, because that repeats its writes.
+
 ```bash
 truto batch [file] [-b <json>] [--stdin]
 ```

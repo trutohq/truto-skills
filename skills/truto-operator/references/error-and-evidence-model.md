@@ -67,16 +67,16 @@ Unified API errors add a `truto_error_insight` block. Each key is independent �
 | `405` | Method not allowed on that route. | No | Use a method the route accepts |
 | `409` | On unified/proxy: the provider rejected a create/update on a uniqueness constraint (`truto_is_remote_error: true`; check `raw_response` for the field). Admin routes (tenants, link tokens) also return Truto-side 409s. | No | Resolve the conflict in the request |
 | `422` | Payload well-formed but the provider's own validation rejected it. | No | Fix per `raw_response` |
-| `429` | Rate limited, or a plan limit. Check `truto_error_code` first: no code is a rate limit ([Rate limits](#rate-limits)); a code is a plan limit ([Plan-limit errors](#plan-limit-errors)). | Rate limit, `plan_api_rate_limit`, `plan_concurrent_sync_runs`: **yes**, after `Retry-After`. `plan_daily_limit`, `free_plan_call_limit`, `spend_limit_reached`: only after `resets_at` or a fix. `truto_app_call_limit`: never resets | Back off, or fix the plan limit |
+| `429` | Rate limited, or a plan limit. Check `truto_error_code` first: no code is a rate limit ([Rate limits](#rate-limits)); a code is a plan limit ([Plan-limit errors](#plan-limit-errors)). | Rate limit, `plan_api_rate_limit`, `plan_concurrent_sync_runs`: **yes**, after `Retry-After`. `plan_daily_limit`, `free_plan_call_limit`, `spend_limit_reached`: only after `resets_at` or a fix. `people_limit_reached`: after `Retry-After`; with none, only to fewer people. `truto_app_call_limit`: never resets | Back off, or fix the plan limit |
 | `500` | Truto failed to process the request. | **Yes**, backoff | If it persists, capture the response, escalate |
 | `502` / `504` | Truto reached the provider but got no clean response. | **Yes** | Safe to retry |
-| `503` | The integrated account has been **blocked** (contact `support@truto.one`), or, with `truto_error_code: free_plan_limits_unavailable`, Truto cannot read a Free team's limits right now. | Blocked: no. `free_plan_limits_unavailable`: **yes**, after 60 s | Blocked: contact support. Otherwise retry after `Retry-After` |
+| `503` | The integrated account has been **blocked** (contact `support@truto.one`), or, with `truto_error_code: free_plan_limits_unavailable`, Truto cannot read a Free team's limits right now. `team_limits_unavailable` and `people_limit_unavailable` say the same of a test call and of the people a call reaches. | Blocked: no. `free_plan_limits_unavailable`, `team_limits_unavailable`: **yes**, after 60 s. `people_limit_unavailable`: **yes**, after 5 s | Blocked: contact support. Otherwise retry after `Retry-After` |
 
 A `5xx` **with** `truto_is_remote_error: true` is the provider failing, not Truto — treat it like any flaky upstream (exponential backoff, capped attempts).
 
 ## Rate limits
 
-Each Truto limit returns `429` with a `Retry-After` header. Only the team-wide limit changes by plan. Full list: https://truto.one/docs/api-reference/overview/rate-limits/
+Each Truto limit returns `429` with a `Retry-After` header. Only the team-wide limits change by plan. Full list: https://truto.one/docs/api-reference/overview/rate-limits/
 
 | Scope | Limit | Keyed on | `Retry-After` |
 | --- | --- | --- | --- |
@@ -86,8 +86,9 @@ Each Truto limit returns `429` with a `Retry-After` header. Only the team-wide l
 | Per integrated account | **50 requests / 10s** | The `integrated_account_id` query param (unified, proxy, and custom) | `10` |
 | Per source IP | **2,000 requests / 10s** | The caller IP | `10` |
 | Per team, on a plan (`plan_api_rate_limit`) | **250 requests / 10s on Free, 1,000 on Pay as you go** | The team | `10` |
+| The same, for a [Free team that isn't verified](../../truto/references/plans-and-billing.md#free-teams-that-arent-verified) | **300 requests / 60s**, and **30 requests / 60s** through Truto's own OAuth apps | The team | `60` |
 
-`POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits. The per-team limit on a plan answers `429 plan_api_rate_limit` (wait `Retry-After`, then retry). Apart from that one, the limits above have no `truto_error_code`; the other plan limits do.
+`POST /link-token` and incoming provider webhooks are exempt from the per-token and per-session limits. The team-wide limits answer `429 plan_api_rate_limit` (wait `Retry-After`, then retry). Apart from those, the limits above have no `truto_error_code`; the other plan limits do.
 
 How to tell who sent a `429`:
 
@@ -104,14 +105,18 @@ These errors come from the team's plan, not from the provider and not from a bad
 | Status, `truto_error_code` | Meaning | What to do |
 | --- | --- | --- |
 | `429` `free_plan_call_limit` | The Free plan's 25,000 monthly calls are used (counted hourly, so a team can pass it for up to an hour). `resets_at` is the next UTC month. New sync job and workflow runs do not start. Webhooks still arrive and still count. | Tell the person: add a card (Pay as you go), or wait for `resets_at`. Stop bulk work. |
-| `402` `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace. | Delete a connection, or add a card. |
+| `402` `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace. A Free team that isn't verified gets it as soon as it has 25. | Delete a connection, or add a card. |
 | `429` `truto_app_call_limit` / `400` `truto_app_connection_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used, or the connections your team's plan allows on Truto's own app (no standard plan sets that limit). | Add a card, or use your own OAuth app. |
 | `402` `unified_add_on_required` | A catalog unified API after the 30-day trial, with no Pro. | Turn on Pro, or use the Proxy API for the same data. |
 | `402` `add_on_required` | Another Pro feature (datastores, log streaming, SSO, static gates, your own key store, custom unified models, custom OAuth callback domain) without Pro. | Turn on Pro. |
 | `429` `spend_limit_reached` | The team's own spend limit with hard stop is reached. New sync job and workflow runs do not start. Webhooks still arrive and are still charged. | Raise or remove it in Settings > Billing. |
 | `402` `truto_app_balance_empty` | A top-up failed and the balance is empty. Truto's Google and QuickBooks app calls stop; other calls keep running. | Update the card. |
 | `402` `billing_restricted` | 14 days unpaid. New connections pause; existing ones keep working. | Pay or update the card. |
-| `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. | Back off. |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 seconds across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. A Free team that isn't verified: 300 in 60 seconds, 30 in 60 seconds through Truto's own OAuth apps, or 30 test calls in an hour. | Wait `Retry-After`. A card raises the limits of a team that isn't verified. |
+| `429` `people_limit_reached` | A Free team that isn't verified: the call would reach more than 10 people in an hour or 20 in 24 hours, so it was not sent. | With `Retry-After`, wait for it. Without, send the call to fewer people. Or the person adds a card. |
+| `402` `free_plan_batch_limit` | A Free team that isn't verified: the batch stopped after 100 requests or 60 seconds. The body has the results so far. | Send only the rest, never the whole batch again. Or the person adds a card. |
+| `402` `test_connection_limit` | A Free team that isn't verified: 20 connects and reconnects in 24 hours. | Connect again at `resets_at`, or the person adds a card. |
+| `403` `test_connection_members_only` | A Free team that isn't verified: somebody outside the team opened a connect form only its members can open. | Sign in to Truto in that browser, or the person adds a card. |
 | `429` `plan_daily_limit` | The plan's daily cap on sync runs (`max_sync_runs_per_day`), workflow runs (`max_workflow_runs_per_day`), daemon job runs (`max_daemon_job_runs_per_day`) or webhook deliveries (`max_webhook_deliveries_per_day`). At the webhook-delivery cap, deliveries are never dropped: new sync runs are refused, and scheduled runs and workflows are skipped, not retried. `resets_at` is the next 00:00 UTC. | Wait for `resets_at`, or ask `support@truto.one` to raise it. |
 | `429` `plan_concurrent_sync_runs` | Too many sync runs at once for the plan. `Retry-After: 60`. | Wait for running syncs to finish. |
 | `400` `plan_count_limit` | A create is over a plan `max_*` count (for example `max_sync_jobs`). `limit_key`, `limit` and `used` name it. It does not reset. | Delete one, or ask `support@truto.one` to raise it. |
@@ -129,8 +134,8 @@ Billing is dashboard work for a team admin. You call as the person's dashboard s
 
 ## Retry rule
 
-- **Retry:** a rate-limit `429` (no `truto_error_code`, or `plan_api_rate_limit` / `plan_concurrent_sync_runs`) after `Retry-After`, `502`, `504`, `503` only if you didn't trigger it via a blocked account (or it is `free_plan_limits_unavailable`, after 60 s), and any `5xx` that does **not** carry `truto_is_remote_error`. Back off with a cap on attempts.
-- **Don't retry — fix first:** `400`, `401`, any `402` (never retried), `403`, `404`, `409`, `422`, and `free_plan_call_limit` and `spend_limit_reached` `429`s before `resets_at`, `truto_app_call_limit` (it never resets: add a card or use your own OAuth app), and `plan_daily_limit` before `resets_at` (00:00 UTC). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. Retrying these just repeats the failure; fix the request, the token, the connection, or the plan.
+- **Retry:** a rate-limit `429` (no `truto_error_code`, or `plan_api_rate_limit` / `plan_concurrent_sync_runs`, or `people_limit_reached` with a `Retry-After`) after `Retry-After`, `502`, `504`, `503` only if you didn't trigger it via a blocked account (or it is `free_plan_limits_unavailable`, `team_limits_unavailable` or `people_limit_unavailable`, after `Retry-After`), and any `5xx` that does **not** carry `truto_is_remote_error`. Back off with a cap on attempts.
+- **Don't retry — fix first:** `400`, `401`, any `402` (never retried), `403`, `404`, `409`, `422`, and `free_plan_call_limit` and `spend_limit_reached` `429`s before `resets_at`, `truto_app_call_limit` (it never resets: add a card or use your own OAuth app), `people_limit_reached` with no `Retry-After` (the one call reaches too many people), and `plan_daily_limit` before `resets_at` (00:00 UTC). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. Retrying these just repeats the failure; fix the request, the token, the connection, or the plan.
 
 ---
 

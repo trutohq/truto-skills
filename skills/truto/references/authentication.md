@@ -105,7 +105,7 @@ API tokens **cannot**:
 
 ## Link Tokens
 
-Link tokens are short-lived, single-use tokens that launch the Truto Link connection UI for your end-users. They expire after **7 days** if unused. `POST /link-token` with `integrated_account_id` can be refused with `400 app_credentials_not_configured` (see [Connection Flow](./connection-flow.md#when-the-mint-is-refused)). Connection limits (`402 free_plan_connection_limit`, `402 billing_restricted`, `400 truto_app_connection_limit`) are checked when the end user completes the connection, not at mint. Pass any error to whoever runs the environment.
+Link tokens are short-lived, single-use tokens that launch the Truto Link connection UI for your end-users. They expire after **7 days** if unused. `POST /link-token` with `integrated_account_id` can be refused with `400 app_credentials_not_configured` (see [Connection Flow](./connection-flow.md#when-the-mint-is-refused)). Connection limits (`402 free_plan_connection_limit`, `402 billing_restricted`, `402 test_connection_limit` on a Free team that isn't verified, `400 truto_app_connection_limit`) are checked when the end user completes the connection, not at mint. Pass any error to whoever runs the environment.
 
 Link tokens are created on your backend and passed to the frontend to open the connection flow. They cannot be listed or retrieved after creation.
 

@@ -79,7 +79,7 @@ For artifact-based integration/mapping work, optional prepared execution and exp
 
 ### Integrated Accounts (`truto accounts`)
 
-Live customer connections to integrations (also called connections). **Full CRUD.** A connection is free; Free allows up to 25 active connections (402 `free_plan_connection_limit` above that, checked when the end user finishes connecting or on `POST /integrated-account`: delete one with `truto accounts delete <id>`, or the person adds a card). Customers normally connect through the Connect UI (`link-tokens`), not `accounts create`.
+Live customer connections to integrations (also called connections). **Full CRUD.** A connection is free; Free allows up to 25 active connections (402 `free_plan_connection_limit` above that after a 7-day grace, or at 25 already on a Free team that isn't verified, checked when the end user finishes connecting or on `POST /integrated-account`: delete one with `truto accounts delete <id>`, or the person adds a card). Customers normally connect through the Connect UI (`link-tokens`), not `accounts create`.
 
 > The CLI command is `accounts` for brevity. `integrated-accounts`, `integrated-account`, and `account` all work as aliases.
 
@@ -456,7 +456,7 @@ truto workflow-runs delete <id>
 
 ### Webhooks (`truto webhooks`)
 
-Outbound event delivery to your URLs. **Full CRUD.** From 1 January 2027, 00:00 UTC, an event about a changed record (`record:*`, `unified_webhook:*`) is one billed call when delivered, or free when Truto already made a counted request to fetch the record. Every other event is free. Inbound webhooks from apps are always accepted and never billed. See [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs). A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`.
+Outbound event delivery to your URLs. **Full CRUD.** From 1 January 2027, 00:00 UTC, an event about a changed record (`record:*`, `unified_webhook:*`) is one billed call when delivered, or free when Truto already made a counted request to fetch the record. Every other event is free. Inbound webhooks from apps are always accepted and never billed. See [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs). A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); at that cap deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`. A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours: later events are kept as `failed`, and you resend them when the 24 hours end.
 
 ```bash
 truto webhooks list

@@ -285,6 +285,8 @@ Batch requests execute multiple unified or proxy API calls in a single request, 
 
 Billing and gates: each request Truto sends to the app counts as one call, and the batch follows every page of a list, so one batch can be many calls. A batch with a `model/resource` (unified) path needs the unified API gate: without Pro after the trial it fails with `402` `unified_add_on_required`. A proxy resource (one segment) has no such gate. Warn the person before a big batch on Free (25,000 calls a month). See [Plans and Billing](./plans-and-billing.md#what-counts-as-a-call).
 
+On a Free team that isn't verified, a batch stops after 100 requests to the app or 60 s with `402` `free_plan_batch_limit`. The body has `reason`, `requests_made`, `requests_waiting`, and the `result` and `errors` so far. Never send the same batch again, because that repeats its writes: send only the rest. Adding a card lifts the limit.
+
 ### Endpoint
 
 | Method | Path | Description |
