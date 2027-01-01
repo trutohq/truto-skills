@@ -39,6 +39,16 @@ truto environment-integrations override-sign-in --help
 
 - If `whoami` fails, run `truto login`. The person approves it in the browser. No Truto account yet: follow https://truto.one/setup.md.
 - The commands here need CLI `1.0.59` or later. If `truto --version` is lower, or `override-sign-in` is an unknown command, run `truto upgrade`.
+- **Check the plan before you set anything up:**
+
+  ```bash
+  truto limits -o json      # `plan` is `free` or `paid`
+  truto team get -o json    # `created_at` of the team
+  ```
+
+  On `paid`, calls through Truto's Google app work. On `free`, they work only in the 30-day trial, which starts at `created_at`. Push needs the trial or the Pro add-on on every plan, unless the Emails Unified API is installed already (step 4). `GET https://api.truto.one/team/<team_id>` with an API token gives the exact end, in `entitlements.trial_ends_at`.
+
+  If the trial is over and the plan is `free`, stop here and tell the person: nothing below can be tested until they add a card in [Settings > Billing](https://app.truto.one/settings/billing). If they want push, they turn on Pro there too. You cannot do either for them.
 - A token belongs to one environment. `whoami` shows the team, and `truto environments list -o json` shows the environment of this token.
 - **Do not change production by accident.** `truto login --profile-name production` also makes that profile the active one, so every later command without `-p` runs on production. After the login, go back with `truto profiles use <development_profile>`, and put `-p <profile>` on every command from then on.
 
@@ -205,8 +215,8 @@ Give the AI model the tools' names and descriptions from `tools/list`. Leave `tr
 
 Tell the person this before they go live. On Truto's Google app:
 
-- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. A tool call then answers `isError: true` with the reason. `GET /team/<team_id>` shows when the 30-day trial ends, in `entitlements.trial_ends_at`; `truto limits` shows neither that nor these free calls. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
-- **Price:** $35 per 100,000 weighted calls. Only successful calls count. Listing the tools is free.
+- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. Every request to the MCP server can then answer a plain HTTP `429`, also `tools/list`, or a tool call answers `isError: true`. Both give the reason. `truto limits` does not show when the trial ends: see the plan check in step 1. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
+- **Price:** $35 per 100,000 weighted calls. Only successful calls count. Listing the tools does not count as a call.
 - **Weights:** until 31 March 2027 each tool call counts as 1. From 1 April 2027 it depends on the tool. See the table below. One attachment is 2 calls.
 - **Push:** each page of the history call counts as 1 weighted call, and so does the daily profile call. Each `record:updated` webhook that your endpoint accepts is 1 normal API call: see [What a webhook costs](../truto/references/plans-and-billing.md#what-a-webhook-costs). So one new email is usually 1 webhook, 1 history call and 1 `get_message`.
 - **Company accounts:** on a Google Workspace account, Google can ask the user before a file, email or event from outside the company is read. For mail it also asks on `search_threads`, when the search finds such an email. An administrator can change this or block an action. Handle approvals on reads too, also in a product that only reads. Before a company uses the product, check this with that company's own test account.
@@ -228,7 +238,7 @@ Google has rules for AI tools, and they apply to the product as well as to Truto
 
 ## 7. Check that it works
 
-Use the developer's own test account from step 3. Save this as a file outside the repository, for example `/tmp/check-google.mjs`, and run it with `node /tmp/check-google.mjs "${TMPDIR:-/tmp}/truto-mcp.json"`. It lists the tools and reads the newest email. It prints no URL and no email text.
+Use the developer's own test account from step 3. Save this as a file outside the repository, for example `/tmp/check-google.mjs`, and run it with `node /tmp/check-google.mjs "${TMPDIR:-/tmp}/truto-mcp.json"`. It lists the tools, reads the newest email and prints its subject, so that the person can see that it is theirs. It prints no URL and nothing else of the email.
 
 ```js
 import { readFileSync } from 'node:fs'
@@ -259,7 +269,8 @@ async function rpc(method, params = {}) {
     }),
   })
   const body = await response.json()
-  if (body.error || !response.ok) throw new Error(body.error?.message ?? `HTTP ${response.status}`)
+  // A refusal by Truto, such as a used-up limit, has its reason in `message`.
+  if (body.error || !response.ok) throw new Error(body.error?.message ?? body.message ?? `HTTP ${response.status}`)
   if (body.result.isError) throw new Error(body.result.content[0].text)
   return body.result
 }
@@ -274,7 +285,8 @@ if (tools.some((tool) => tool.name === 'search_threads')) {
   else if (!messageId) console.log('The inbox is empty. Send an email to it and run this again.')
   else {
     const read = await rpc('tools/call', { name: 'get_message', arguments: { messageId } })
-    console.log(read.resultType === 'input_required' ? 'Google asks for an approval of the read' : 'Read one email: OK')
+    if (read.resultType === 'input_required') console.log('Google asks for an approval of the read')
+    else console.log('Read one email, subject:', (read.structuredContent ?? JSON.parse(read.content[0].text)).subject)
   }
 }
 ```
