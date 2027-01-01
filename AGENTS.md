@@ -21,7 +21,7 @@ The same skills ship four ways:
 - Any agent: `npx skills add trutohq/truto-skills`.
 - With the Truto CLI: `truto skills install`.
 
-Start with the `truto-quickstart` skill for a first run, and `truto-api-conventions` before any call to `api.truto.one`.
+Start with the `truto-quickstart` skill for a first run, and `truto-api-conventions` before any call to `api.truto.one`. For Gmail, Google Calendar or Google Drive in an AI product or agent, use `truto-google-ai`.
 
 ## Authenticate against Truto
 

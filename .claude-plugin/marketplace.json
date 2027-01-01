@@ -9,7 +9,7 @@
     {
       "name": "truto",
       "source": "./",
-      "description": "Official Truto plugin: skills for the unified API, CLI, JSONata, Link SDK, and API conventions.",
+      "description": "Official Truto plugin: skills for the unified API, CLI, JSONata, Link SDK, API conventions, and Gmail, Google Calendar and Google Drive for AI products.",
       "category": "development",
       "keywords": [
         "truto",
@@ -27,7 +27,10 @@
         "hris",
         "ats",
         "ticketing",
-        "accounting"
+        "accounting",
+        "gmail",
+        "google-calendar",
+        "google-drive"
       ]
     }
   ]

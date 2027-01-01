@@ -16,6 +16,7 @@ Truto is integration infrastructure that connects SaaS products and AI agents to
 | Run terminal commands to set up, explore, export or debug. Nothing the CLI does belongs in the user's codebase | [`truto-cli`](../truto-cli/SKILL.md) |
 | Add a Connect button for customers | [`truto-link-sdk`](../truto-link-sdk/SKILL.md) |
 | First run for a new user | [`truto-quickstart`](../truto-quickstart/SKILL.md) |
+| Gmail, Google Calendar or Google Drive for an AI product or agent | [`truto-google-ai`](../truto-google-ai/SKILL.md) |
 | Debug a live workspace, or make an admin change | [`truto-operator`](../truto-operator/SKILL.md) |
 | Plans, prices, limits, billing | [Plans and Billing](../truto/references/plans-and-billing.md) |
 

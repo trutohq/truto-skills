@@ -32,7 +32,7 @@ claude plugin marketplace add trutohq/truto-skills && claude plugin install trut
 
 To get new skills later, run `claude plugin update truto@truto-skills`, or turn on auto-update for the `truto-skills` marketplace in `/plugin`.
 
-Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-unified-mappings`, `truto:truto-api-conventions`, and `truto:truto-quickstart`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
+Skills become namespaced as `truto:truto`, `truto:truto-cli`, `truto:truto-operator`, `truto:truto-jsonata`, `truto:truto-link-sdk`, `truto:truto-integrations-build`, `truto:truto-unified-mappings`, `truto:truto-api-conventions`, `truto:truto-quickstart`, and `truto:truto-google-ai`. To try it locally before installing, run `claude --plugin-dir /path/to/truto-skills`.
 
 ### Cursor
 
@@ -67,6 +67,7 @@ Works for Cursor, Claude Code, and any other agent supported by the [`skills`](h
 | [truto-unified-mappings](./skills/truto-unified-mappings/SKILL.md) | Generate unified API mapping rows (JSONata) for an integration using the agentic `truto unified-mappings build` loop, then validate and apply |
 | [truto-api-conventions](./skills/truto-api-conventions/SKILL.md) | `api.truto.one` conventions — base URL, auth, Proxy vs unified URL patterns, pagination, idempotency, rate limits, plan-limit errors, and skill routing |
 | [truto-quickstart](./skills/truto-quickstart/SKILL.md) | First run after `truto login` or `truto signup`: pick apps from the codebase, install them, connect a test account, make a first Proxy, unified or MCP call, then build the integration in |
+| [truto-google-ai](./skills/truto-google-ai/SKILL.md) | Set up Gmail, Google Calendar and Google Drive for an AI product or agent: the sign-in for AI agents, an MCP server per connection, new-mail push, approvals, attachments, limits and price |
 
 ## Rules (Cursor only)
 

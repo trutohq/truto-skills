@@ -6,7 +6,7 @@ whenToUse: truto command, truto login, truto signup, truto whoami, truto capabil
 
 # Truto CLI
 
-Use this skill when you run `truto` commands in a terminal: set up platform resources, find what an integration supports, debug API calls, or do one-time data exports. The CLI is an **admin and debugging tool**; nothing it does ends up in the user's codebase. To write code that calls the Truto API from the user's application, use the **Truto** skill. For a first run with no account, use the **truto-quickstart** skill.
+Use this skill when you run `truto` commands in a terminal: set up platform resources, find what an integration supports, debug API calls, or do one-time data exports. The CLI is an **admin and debugging tool**; nothing it does ends up in the user's codebase. To write code that calls the Truto API from the user's application, use the **Truto** skill. For a first run with no account, use the **truto-quickstart** skill. To set up Gmail, Google Calendar or Google Drive for an AI product or agent, use the [truto-google-ai](../truto-google-ai/SKILL.md) skill.
 
 Truto is integration infrastructure that connects SaaS products and AI agents to any app. It has 1,500+ integrations and 29 pre-built unified APIs. Customers connect their accounts through the Connect UI. Truto then runs each account's auth, token refresh, pagination, rate limits and webhooks, and reads each app live (pass-through: it keeps no copy of customer records unless a sync job writes to your own datastore). The CLI covers:
 

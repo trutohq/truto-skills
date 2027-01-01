@@ -25,6 +25,7 @@ Read the codebase (README, package manifest, existing integrations, docs, env va
 
 - Product: the apps their customers will most want to connect.
 - Agent: the apps the agent needs inside each customer's account.
+- Gmail, Google Calendar or Google Drive read or used by AI: follow the [truto-google-ai](../truto-google-ai/SKILL.md) skill for that app in place of steps 2 to 6. AI uses a sign-in of its own there.
 
 Tell the person which and why, one line each. Then go on.
 
