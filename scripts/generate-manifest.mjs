@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { checkLimitTexts } from './check-limit-texts.mjs'
 
 const repoRoot = join(import.meta.dirname, '..')
+checkLimitTexts(repoRoot)
 const skillsDir = join(repoRoot, 'skills')
 const outPath = join(repoRoot, 'manifest', 'skills.json')
 const branch = 'main'

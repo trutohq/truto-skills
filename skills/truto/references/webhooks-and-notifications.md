@@ -14,7 +14,8 @@ Three things share this page. Pick by what you need:
 - Webhooks, notification destinations and inbound webhooks are on every plan, Free included.
 - Inbound webhooks from a customer's app are always accepted, even when the team is over a call or spend limit. They never count as API calls.
 - An outbound event about a changed record (`record:*`, `unified_webhook:*`) is 1 API call when delivered. It is free when Truto already made a counted request to fetch the record: that request counts instead. Events about Truto's own objects (`integrated_account:*`) and all `sync_job_run:*` events are free. This rule starts on 1 January 2027 at 00:00 UTC ([full rule and example](./plans-and-billing.md#what-a-webhook-costs)).
-- Some plans cap webhook deliveries per UTC day. Truto never drops a delivery. It refuses new sync, workflow and daemon job runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
+- Some plans cap webhook deliveries per UTC day. At that cap Truto never drops a delivery. It refuses new sync, workflow and daemon job runs instead, with `429` `plan_daily_limit`. Wait for `resets_at` or email support@truto.one ([limit errors](./plans-and-billing.md#limit-errors)).
+- A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours, and at most 100 events from one incoming webhook. Events over the 10,000 are not sent and are kept as `failed`: resend them when the 24 hours end. A sync job's file over it is not kept: the run fails, and you run the job again. Its notification emails go to at most 100 addresses in 24 hours (2,000 for every other team). Adding a card lifts these limits ([full list](./plans-and-billing.md#free-teams-that-arent-verified)).
 - Creating more webhooks than the environment allows returns `400` with `limit_key`, `limit` and `used` (`plan_count_limit`). It does not reset by itself.
 
 ## Webhooks
