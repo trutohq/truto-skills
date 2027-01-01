@@ -42,7 +42,7 @@ Plan facts live in [plans-and-billing.md](../truto/references/plans-and-billing.
 | Item | Rule |
 |------|------|
 | Plan gate | Unified APIs need the Pro add-on (+$499 a month on any paid plan), or the 30-day trial on Free. Your own unified models are Pro. Without Pro after the trial, a unified call returns `402 unified_add_on_required` (a custom-model feature returns `402 add_on_required`). The Proxy API stays free on every plan: use it instead. |
-| After the trial | Unified installs stop on day 31. Calls and syncs on what is installed keep working 7 more days (to day 38). |
+| After the trial | Unified installs stop on day 31. Calls and syncs on what is installed keep working 7 more days (to day 38). Webhooks about changes in a connected app, such as new mail, keep coming after that, also without Pro. On Free, calls through Truto's Google app stop after 30 days, or sooner when the free calls are used: to go on reading the mail itself, add a card (Pay as you go). |
 | Build and apply cost | Free of Truto charges. You pay your own Anthropic, Fireworks and Firecrawl keys. |
 | Live samples (`--account`) | Each sample is a real request to the app. Each 2xx counts as one API call on the person's plan (25,000 a month free on Free). Do not loop a failing call: fix the cause first. Only proven reads are sampled; write cells are never sampled. Per-account limit: 50 requests / 10 s. |
 | Calls at runtime | A unified call that fans out into 3 proxy requests is 3 API calls. Every successful page counts. Mapping a list through extra lookups raises call cost, so avoid needless dependent calls. |
