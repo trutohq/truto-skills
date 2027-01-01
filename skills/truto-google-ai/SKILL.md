@@ -104,7 +104,9 @@ The answer has the connect address in `connect_url`. In the product, send `POST 
 https://app.truto.one/connect-account?link_token=<link_token>&integration=gmail&auth_format=oauth2_agent
 ```
 
-Ask the person to open it and sign in to Google. A link works once. If the sign-in is off in the environment, the page ignores `auth_format` and offers the normal sign-in: go back to step 2.
+If the answer also has `connect_url_warning`, the page will not open as you asked: fix what it says first. When the sign-in for AI agents is off, the page offers the normal one, so go back to step 2.
+
+Ask the person to open the address and sign in to Google. It works once. Give it to them only: whoever opens it can connect an account.
 
 **Check the new account.** Look every 10 seconds, for up to 10 minutes:
 
@@ -130,7 +132,7 @@ Take the newest one. Its `status` must be `active` and its `authentication_metho
 2. Create the server with `POST /integrated-account/<account_id>/mcp` and the body `{"name": "Read mail", "config": {"methods": ["read"]}}`. Store `url` from the answer as a secret, beside the account ID.
 3. For push, subscribe the account (step 4). Do this last: the first notice comes at once, and the product must know the account by then.
 
-When the status of one of these accounts becomes `needs_reauth`, the user must sign in again. Make the link for that account ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)) and keep `auth_format=oauth2_agent` in the address. The same event then comes again: keep the MCP server, and only subscribe again.
+When the status of one of these accounts becomes `needs_reauth`, the user must sign in again. Make the link for that account, with `--integrated-account-id <account_id>` in place of `--tenant-id` and the same `--sign-in` and `--scopes` ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
 
 ## 4. Turn on new-mail push (Gmail, only if asked)
 
@@ -169,7 +171,7 @@ truto integrated-accounts subscribe-webhook <account_id>
 
 - `has_webhook_lookup_key` must be `true` before you subscribe. If it is not, see [the account is not ready](./references/gmail-push.md#the-account-is-not-ready).
 - The command fails with the reason when Truto or Google refuses. Truto starts Gmail's watch on the inbox and renews it every day. Do not send a topic name, except with the person's own Google client.
-- In the product, this is `POST /integrated-account/<account_id>/subscribe-webhook`. It answers `200` also for a refusal: when `success` is `false`, the reason is in `error`. When `renewal_error` is there, the daily renewal is not set: subscribe again if `renewal_retry` is `true`. More on subscribing any app: [Inbound webhooks](../truto/references/webhooks-and-notifications.md#inbound-webhooks).
+- In the product, this is `POST /integrated-account/<account_id>/subscribe-webhook`. It answers `200` also for a refusal: when `success` is `false`, the reason is in `error`. When `renewal_error` is there, the daily renewal is not set: subscribe again if `renewal_retry` is `true`. A `409` means that another subscribe or unsubscribe of this account is running: try again after a minute. More on subscribing any app: [Inbound webhooks](../truto/references/webhooks-and-notifications.md#inbound-webhooks).
 
 Google sends a first notice at once. It carries the first history ID, which is the starting point for reading new mail. What the webhook holds, and the code that turns it into emails, is in [Gmail push](./references/gmail-push.md).
 
