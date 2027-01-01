@@ -33,7 +33,7 @@
     {
       "id": "truto-link-sdk",
       "title": "truto-link-sdk",
-      "whenToUse": "Building the customer-facing connect flow for a SaaS product — Connect button, @truto/truto-link-sdk, link token route, authenticate(), rapidForm(), showFilePicker(), connect errors (closed, blocked, app_credentials_not_configured), \"Truto has not verified\" banner, white-label Connect UI.",
+      "whenToUse": "Building the customer-facing connect flow for a SaaS product — Connect button, @truto/truto-link-sdk, link token route, authenticate(), rapidForm(), showFilePicker(), connect errors (closed, blocked, app_credentials_not_configured), \"Truto has not verified\" banner, \"Test connection\" notice, white-label Connect UI.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-link-sdk/SKILL.md"
     },
     {

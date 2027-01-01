@@ -206,7 +206,7 @@ Stack traces are never returned in production. Common status codes:
 |--------|---------|---|
 | 400 | Bad request (validation failed, malformed body) | Read `details.failures`; fix the body or query |
 | 401 | Missing or invalid authentication | Check the token and its environment |
-| 402 | A plan gate. `truto_error_code` says which: `unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `truto_app_balance_empty`, `billing_restricted` | See [Plans and Billing](./plans-and-billing.md#limit-errors). For `unified_add_on_required`, turn on Pro or use the Proxy API |
+| 402 | A plan gate. `truto_error_code` says which: `unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `free_plan_batch_limit`, `truto_app_balance_empty`, `billing_restricted` | See [Plans and Billing](./plans-and-billing.md#limit-errors). After `free_plan_batch_limit`, [find what is left](./plans-and-billing.md#when-a-batch-stops) before you send anything again. For `unified_add_on_required`, turn on Pro or use the Proxy API |
 | 403 | Authenticated but not allowed (e.g. integrated-account token hitting a disallowed endpoint) | Use an API token, or a different endpoint |
 | 404 | Resource not found | Check the route against capabilities |
 | 405 | Method not allowed | Check `methods[]` in capabilities |
@@ -216,14 +216,14 @@ Stack traces are never returned in production. Common status codes:
 
 ### Rate limits and 429
 
-A rate-limit `429` carries `Retry-After` (seconds): wait, then retry. Do not retry in a tight loop. A plan-limit `429` has a `truto_error_code`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at`. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `402` is never retried.
+A rate-limit `429` carries `Retry-After` (seconds): wait, then retry. Do not retry in a tight loop. A plan-limit `429` has a `truto_error_code`. `free_plan_call_limit` and `spend_limit_reached` wait for `resets_at`. `truto_app_call_limit` never resets (add a card or use your own OAuth app). `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`. So does `people_limit_reached`, but with no `Retry-After` waiting never helps: send the call to fewer people. `plan_daily_limit` clears at `resets_at` (00:00 UTC). A `402` is never retried.
 
 | Scope | Limit |
 |---|---|
 | Per API token | 100 requests per 1 s and 500 per 10 s |
 | Per integrated account (unified, proxy, custom) | 50 per 10 s |
 | Per source IP | 2,000 per 10 s |
-| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s across the team on Free, 1,000 on Pay as you go. `Retry-After: 10` |
+| Per team, on a plan (`plan_api_rate_limit`) | 250 per 10 s across the team on Free, 1,000 on Pay as you go. `Retry-After: 10`. A [Free team that isn't verified](./plans-and-billing.md#free-teams-that-arent-verified): 300 per 60 s, and 30 per 60 s through Truto's own OAuth apps. `Retry-After: 60` |
 
 How to read a 429:
 
