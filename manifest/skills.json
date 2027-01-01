@@ -21,7 +21,7 @@
     {
       "id": "truto-google-ai",
       "title": "truto-google-ai",
-      "whenToUse": "Gmail, Google Calendar or Google Drive for an AI product, assistant or agent on Truto. \"Set up Gmail for our AI product\", \"let our agent read email\", \"search the user's Drive with AI\", send email with approval, new email push, oauth2_agent, OAuth 2.0 for AI agents, Google MCP server, search_threads, get_message, truto_get_attachment, input_required. Not for a product that uses Google data with no AI; use `truto` for that.",
+      "whenToUse": "Gmail, Google Calendar, Google Drive, Google Tasks, Google Sheets, Google Slides or Google Docs for an AI product, assistant or agent on Truto. \"Set up Gmail for our AI product\", \"let our agent read email\", \"search the user's Drive with AI\", send email with approval, new email push, oauth2_agent, OAuth 2.0 for AI agents, Google MCP server, search_threads, get_message, truto_get_attachment, input_required. Not for a product that uses Google data with no AI; use `truto` for that.",
       "rawUrl": "https://raw.githubusercontent.com/trutohq/truto-skills/main/skills/truto-google-ai/SKILL.md"
     },
     {
