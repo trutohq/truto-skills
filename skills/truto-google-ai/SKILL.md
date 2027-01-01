@@ -81,7 +81,7 @@ truto environment-integrations show-override <environment_integration_id> -o jso
 
 In the second answer, `credentials.oauth2_agent.enabled` must be `true`, and everything that was there before must still be there.
 
-Truto's Google app is used, and Google's page says "Truto". If the person wants their own app's name there, they create a separate Google client with **Use this client for an AI-powered agent** selected, because Google's MCP servers refuse any other client. They enter it in the dashboard, on the integration's **Configuration** tab under **OAuth credentials for AI agents**, and ask Truto support for the rest of the setup.
+Truto's Google app is used, and Google's page says "Truto". If the person wants their own app's name there, they create a separate Google client with **Use this client for an AI-powered agent** selected, because Google's MCP servers refuse any other client. In the dashboard, on the integration's **Configuration** tab, under **AI agents**, they turn on **Use your own OAuth app for AI agents** and enter the client there. They ask Truto support for the rest of the setup.
 
 ## 3. Connect a user and create the MCP server
 
