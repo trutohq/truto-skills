@@ -80,7 +80,7 @@ A team is the top-level organizational unit. Each team has one or more environme
 | `PATCH` | `/team/:id` | Update a team |
 | `POST` | `/team/:id/invite` | Invite a user (admin only) |
 
-`GET /team` and `GET /team/:id` return `is_verified`. Until a team is verified, end users see "Truto has not verified <team>" on the connect screen, and the team cannot remove Truto branding, even with Pro. A team admin verifies the team by adding a card in the dashboard (Settings > Billing). `truto whoami -o json` shows `team_verified` (CLI 1.0.50 and later). See [Verify your team](./plans-and-billing.md#verify-your-team). `/billing/*` endpoints refuse API tokens (`403`): billing is dashboard-only.
+`GET /team` and `GET /team/:id` return `is_verified`. Until a team is verified, end users see "Test connection" on the connect screen of a Free team in place of its name, or "Truto has not verified <team>" on any other plan, and the team cannot remove Truto branding, even with Pro. A team admin verifies the team by adding a card in the dashboard (Settings > Billing). `truto whoami -o json` shows `team_verified` (CLI 1.0.50 and later). See [Verify your team](./plans-and-billing.md#verify-your-team). `/billing/*` endpoints refuse API tokens (`403`): billing is dashboard-only.
 
 ---
 
@@ -197,7 +197,7 @@ POST is idempotent — if the integration is already installed, the existing rec
 
 An integrated account (also called a connection) is a connected instance of an integration for a specific tenant (your end-user). It holds credentials, configuration, and connection status.
 
-- Connections are free. Free allows up to 25 active connections (accounts on Truto's own Google and QuickBooks apps included); Pay as you go has no limit. Over the limit, a new connection gets `402 free_plan_connection_limit` (after a 7-day grace). `402 billing_restricted` pauses new connections after 14 days unpaid; existing accounts keep working.
+- Connections are free. Free allows up to 25 active connections (accounts on Truto's own Google and QuickBooks apps included); Pay as you go has no limit. Over the limit, a new connection gets `402 free_plan_connection_limit` (after a 7-day grace; a Free team that isn't verified gets it as soon as it has 25). `402 billing_restricted` pauses new connections after 14 days unpaid; existing accounts keep working.
 - Every call to an app for the account (unified, proxy, custom, MCP, sync job) is one API call per successful request. Rate limit: 50 requests per 10 s per integrated account, `429` with `Retry-After` above it.
 - Truto refreshes OAuth tokens 1 to 3 minutes before expiry, one refresh per account under a lock. You do not need to refresh them. An account with bad credentials goes to an error status: reconnect it ([Connection Flow](./connection-flow.md#reconnecting-an-existing-account)).
 - Credentials are AES-256 encrypted, or kept in your own key store (Pro).

@@ -43,7 +43,7 @@ Two `call_platform_api` options worth knowing: **`fields`** adds dot-path respon
 
 ## Plan limits and rate limits
 
-Check this before you debug any `402` or `429`. A plan limit is not a bug, and a retry loop does not fix it. A `402` is never retried. `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`; `plan_daily_limit` clears at `resets_at`. Full plan facts: [Plans and Billing](../truto/references/plans-and-billing.md). Prices: https://truto.one/pricing
+Check this before you debug any `402` or `429`. A plan limit is not a bug, and a retry loop does not fix it. A `402` is never retried. `plan_api_rate_limit` and `plan_concurrent_sync_runs` clear after `Retry-After`; `plan_daily_limit` clears at `resets_at`. `people_limit_reached` clears after `Retry-After`; with no `Retry-After`, waiting never helps. Full plan facts: [Plans and Billing](../truto/references/plans-and-billing.md). Prices: https://truto.one/pricing
 
 | You see | It is | Next action |
 | --- | --- | --- |
@@ -53,7 +53,10 @@ Check this before you debug any `402` or `429`. A plan limit is not a bug, and a
 | `429` `truto_app_call_limit` | Free calls on Truto's Google or QuickBooks app used; never resets | Add a card, or use your own OAuth app |
 | `402` `unified_add_on_required` | A catalog unified API needs the Pro add-on (30-day trial on Free) | Use the Proxy API (every plan), or turn on Pro |
 | `402` `add_on_required` | Another Pro feature (datastore sync, log streaming, SSO, your own key store, custom unified models) | Turn on Pro |
-| `429` `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go) | Wait `Retry-After` (10), then retry |
+| `429` `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). A [Free team that isn't verified](../truto/references/plans-and-billing.md#free-teams-that-arent-verified): 300 in 60 s, 30 in 60 s through Truto's own OAuth apps, or 30 test calls in an hour | Wait `Retry-After`, then retry |
+| `429` `people_limit_reached` | A Free team that isn't verified: the call would reach more than 10 people in an hour or 20 in 24 hours, so it was not sent | With `Retry-After`, wait for it. Without, send the call to fewer people. Or the person adds a card |
+| `402` `free_plan_batch_limit` | A Free team that isn't verified: the batch stopped after 100 requests or 60 s | Never send the whole batch again, because that repeats its writes: [find what is left](../truto/references/plans-and-billing.md#when-a-batch-stops) |
+| `402` `test_connection_limit`, `403` `test_connection_members_only` | A Free team that isn't verified: 20 connects in 24 hours, or a connect form only the team's members can open | Wait for `resets_at`, or sign in to Truto in that browser. Or the person adds a card |
 | `429` `plan_daily_limit` | Daily cap on sync runs, workflow runs, daemon job runs or webhook deliveries | Wait for `resets_at` (00:00 UTC) |
 | `429` `plan_concurrent_sync_runs` | Too many sync runs at once | Wait `Retry-After` (60) or for running syncs to finish |
 | `400` `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`); does not reset | Delete one, or contact support@truto.one |
