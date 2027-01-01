@@ -1,7 +1,7 @@
 ---
 name: truto-google-ai
-description: Set up Gmail, Google Calendar and Google Drive for an AI product or AI agent on Truto, from start to finish. Turns on the sign-in for AI agents (`oauth2_agent`), connects users with the right scopes, creates an MCP server for each connection, calls Google's tools from a backend over plain HTTP, and covers new-mail push, approvals, attachments, limits and price. Use whenever AI reads, searches, drafts or sends a user's Google data through Truto.
-whenToUse: Gmail, Google Calendar or Google Drive for an AI product, assistant or agent on Truto. "Set up Gmail for our AI product", "let our agent read email", "search the user's Drive with AI", send email with approval, new email push, oauth2_agent, OAuth 2.0 for AI agents, Google MCP server, search_threads, get_message, truto_get_attachment, input_required. Not for a product that uses Google data with no AI; use `truto` for that.
+description: Set up Gmail, Google Calendar and Google Drive, and Google Tasks, Sheets, Slides and Docs on the person's own Google client, for an AI product or AI agent on Truto, from start to finish. Turns on the sign-in for AI agents (`oauth2_agent`), connects users with the right scopes, creates an MCP server for each connection, calls Google's tools from a backend over plain HTTP, and covers new-mail push, approvals, attachments, limits and price. Use whenever AI reads, searches, drafts or sends a user's Google data through Truto.
+whenToUse: Gmail, Google Calendar, Google Drive, Google Tasks, Google Sheets, Google Slides or Google Docs for an AI product, assistant or agent on Truto. "Set up Gmail for our AI product", "let our agent read email", "search the user's Drive with AI", send email with approval, new email push, oauth2_agent, OAuth 2.0 for AI agents, Google MCP server, search_threads, get_message, truto_get_attachment, input_required. Not for a product that uses Google data with no AI; use `truto` for that.
 ---
 
 # Google for AI products
@@ -23,7 +23,7 @@ Do the steps in order and do them yourself. The person only answers the question
 
 Look in the codebase and in what the person already said. Ask only what is still open, in one message:
 
-1. Which apps: Gmail, Google Calendar, Google Drive? Each one is a separate integration, a separate connection and a separate MCP server.
+1. Which apps: Gmail, Google Calendar, Google Drive, or Google Tasks, Sheets, Slides, Docs? Each one is a separate integration, a separate connection and a separate MCP server. The last four need the person's own Google client: see [Own Google client](#own-google-client).
 2. Read only, or also drafts and sending?
 3. Must new email reach the product by itself? That is push, and it is for Gmail only.
 4. Which Truto environments? If nobody says, set up the one you are signed in to, and repeat step 2 for production when the person agrees.
@@ -81,7 +81,30 @@ truto environment-integrations show-override <environment_integration_id> -o jso
 
 In the second answer, `credentials.oauth2_agent.enabled` must be `true`, and everything that was there before must still be there.
 
-Truto's Google app is used, and Google's page says "Truto". If the person wants their own app's name there, they create a separate Google client with **Use this client for an AI-powered agent** selected, because Google's MCP servers refuse any other client. In the dashboard, on the integration's **Configuration** tab, under **AI agents**, they turn on **Use your own OAuth app for AI agents** and enter the client there. They ask Truto support for the rest of the setup.
+Truto's Google app is used, and Google's page says "Truto". If the person wants their own app's name there, they create a separate Google client with **Use this client for an AI-powered agent** selected, because Google's MCP servers refuse any other client. See below.
+
+### Own Google client
+
+Google Tasks (`googletasks`), Sheets (`googlesheets`), Slides (`googleslides`) and Docs (`googledocs`) work only with the person's own Google client. Truto's Google app does not cover them for AI agents, and without an own client the connection stops with `app_credentials_not_configured`. For Gmail, Calendar and Drive an own client is a choice.
+
+The person does this part, because it needs their Google Cloud project. Give them the whole list at once:
+
+1. Turn on the APIs of each product:
+
+   | Product | APIs | The product's own scopes |
+   |---|---|---|
+   | Google Tasks | `tasksmcp.googleapis.com` | `tasks.readonly`, `tasks` |
+   | Google Sheets | `sheets.googleapis.com`, `sheetsmcp.googleapis.com` | `spreadsheets` |
+   | Google Slides | `slides.googleapis.com`, `slidesmcp.googleapis.com` | `presentations` |
+   | Google Docs | `docs.googleapis.com`, `docsmcp.googleapis.com` | `documents` |
+
+2. On **Data Access**, add `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/userinfo.profile` and the product's own scopes. Each name in the table follows `https://www.googleapis.com/auth/`.
+3. Create a separate client of the type **Web application** with **Use this client for an AI-powered agent** selected.
+4. In the Truto dashboard, open the integration's **Configuration** tab. Under **AI agents**, turn on **Use your own OAuth app for AI agents**, add the **Redirect URL** shown there to the Google client, enter the client ID, the client secret and the full list of scopes, and save. Never ask for the client secret in the chat.
+
+Then turn on the sign-in with the two commands above, for that integration. While the Google app is in **Testing**, only its test users can connect, and each connection ends after 7 days.
+
+Google's tools for these four, and the scopes of Gmail, Calendar and Drive on an own client, are in [Google for AI agents](https://truto.one/docs/guides/integrations/google-ai-agents). No tool creates a new spreadsheet, presentation or document. `delete_task` always asks the user, so handle it as an [approval](https://truto.one/docs/guides/integrations/google-ai-agents#5-handle-approvals).
 
 ## 3. Connect a user and create the MCP server
 

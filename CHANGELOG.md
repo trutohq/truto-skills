@@ -14,6 +14,8 @@ Dates are `YYYY-MM-DD`.
 
 ### Changed
 
+- `skills/truto-google-ai/SKILL.md` — Google Tasks, Sheets, Slides and Docs for an AI product or agent, on the person's own Google client: the APIs and scopes of each, how to make the client, and where it goes in Truto.
+
 - `skills/truto-google-ai/SKILL.md` — The dashboard heading for a customer's own Google client is **AI agents**, with the switch **Use your own OAuth app for AI agents**.
 
 - `skills/truto/references/plans-and-billing.md`, `unified-api-customization.md`, `skills/truto-unified-mappings/SKILL.md` — After the trial and its 7 more days, calls and syncs on an installed Unified API stop without Pro, but webhooks about changes in a connected app keep coming. On Free, calls through Truto's Google app stop after 30 days or when the free calls are used, so reading the mail itself then needs a card. The price of a Gmail search, 1 plus 1 per message read, is for the Gmail API; tool calls through Google's own MCP servers weigh 1 until 31 March 2027, and from 1 April 2027 each tool has its own weight, which the plans reference links.
