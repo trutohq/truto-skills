@@ -741,7 +741,7 @@ truto users get <id>
 
 ### Team (`truto team`)
 
-View and update team settings. **Get and update only.** `truto team get -o json` shows `is_verified`; `truto whoami -o json` shows `team_verified` (CLI 1.0.50+). An unverified team shows the "not verified" screen to end users and cannot remove Truto branding, even with Pro. Verify by adding a card in the dashboard (Settings > Billing), or ask support@truto.one. The CLI cannot add a card.
+View and update team settings. **Get and update only.** `truto team get -o json` shows `is_verified`; `truto whoami -o json` shows `team_verified` (CLI 1.0.50+). Until a team is verified, end users see "Test connection" on a Free team, or "Truto has not verified <team>" on any other plan. An unverified team cannot remove Truto branding, even with Pro. Verify by adding a card in the dashboard (Settings > Billing), or ask support@truto.one. The CLI cannot add a card.
 
 ```bash
 truto team get

@@ -17,6 +17,12 @@ const RULES = [
     needs: /persist: true|#when-a-batch-stops/,
   },
   {
+    // A unified answer is kept unless the resource has `persist: false`.
+    name: 'Only a proxy write needs `persist: true` to be in the answer: say "proxy"',
+    when: text => /\bwrites? without `persist: true`/i.test(text),
+    needs: /\bproxy writes? without `persist: true`/i,
+  },
+  {
     // An event is kept and can be resent. A sync job's file is not.
     name: "The 10,000 webhook deliveries: name a sync job's file, or link to the limits",
     when: text =>
@@ -32,8 +38,8 @@ const RULES = [
       /(?:\bcap\b|limit)[^.]*(?:never|not|no) (?:\w+ )?(?:drop|los)|reached; deliver/i,
   },
   {
-    name: '"Truto has not verified" is not what people see on a Free team: say "Test connection"',
-    when: text => /Truto has not verified/i.test(text),
+    name: '"Truto has not verified" or "not verified" is not what people see on a Free team: say "Test connection"',
+    when: text => /Truto has not verified|["“]not verified["”]/i.test(text),
     needs: /Test connection|Any other plan/i,
   },
   {

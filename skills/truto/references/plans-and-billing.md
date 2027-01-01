@@ -212,7 +212,7 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 
 ### When a batch stops
 
-A batch of a Free team that isn't verified can stop before its end with `402` `free_plan_batch_limit`. Never send the same batch again, because that repeats its writes. A write without `persist: true` is missing from the answer, also when it went through:
+A batch of a Free team that isn't verified can stop before its end with `402` `free_plan_batch_limit`. Never send the same batch again, because that repeats its writes. A proxy write without `persist: true` is missing from the answer, also when it went through:
 
 - `result` holds a proxy resource's answer only when the resource has `persist: true`. An empty answer is never in it. `result` and `errors` are grouped by resource.
 - `requests_made` counts retries too, and `requests_waiting` is a minimum. Don't use them to decide where to go on.
