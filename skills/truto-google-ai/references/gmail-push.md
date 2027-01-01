@@ -100,8 +100,9 @@ export async function readEmail(accountId: string, messageId: string) {
     // Google wants an approval. Show the question when the user is back.
     await saveQuestion(accountId, { name: 'get_message', args, ...approvalQuestion(result), requestState: result.requestState })
   } else if (result.isError) {
-    // The user has deleted the email, the free calls are used up, or the user must sign in again.
-    // Keep it and try again once a day. Drop it only when the reason says that the email does not exist.
+    // A short fault or a rate limit, a deleted email, no free calls left, or the user must sign in again.
+    // Keep it. Run readEmail for it again after 1, 5 and 15 minutes, and only then once a day.
+    // Drop it only when the reason says that the email does not exist.
     await saveFailedEmail(accountId, messageId, result.content[0].text)
   } else {
     await useNewEmail(accountId, toolData(result))
@@ -109,7 +110,7 @@ export async function readEmail(accountId: string, messageId: string) {
 }
 ```
 
-`callTool`, `toolData` and `approvalQuestion` are in [Call Google's tools](./build-it-in.md). The other functions are the product's own.
+`callTool`, `toolData` and `approvalQuestion` are in [Call Google's tools](./build-it-in.md). The other functions are the product's own. `saveFailedEmail` stores the email with the number of tries and the time of the next one, and a timer in the product runs `readEmail` for it. Without the tries in the first minutes, one short fault delays a new email by a day. Remove the email from that list once it is read or its question is saved.
 
 ## Once a day, without a webhook
 

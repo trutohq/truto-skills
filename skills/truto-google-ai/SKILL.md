@@ -200,6 +200,7 @@ Tell the person this before they go live. On Truto's Google app:
 - **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. A tool call then answers `isError: true` with the reason. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
 - **Price:** $35 per 100,000 weighted calls. Only successful calls count. Listing the tools is free.
 - **Weights:** until 31 March 2027 each tool call counts as 1. From 1 April 2027 it depends on the tool. See the table below. One attachment is 2 calls.
+- **Push:** each page of the history call counts as 1 weighted call, and so does the daily profile call. Each `record:updated` webhook that your endpoint accepts is 1 normal API call: see [What a webhook costs](../truto/references/plans-and-billing.md#what-a-webhook-costs). So one new email is usually 1 webhook, 1 history call and 1 `get_message`.
 - **Company accounts:** on a Google Workspace account, Google can ask the user before a file, email or event from outside the company is read. An administrator can change this or block an action. Handle approvals on reads too. Before a company uses the product, check this with that company's own test account.
 
 Weights from 1 April 2027:
@@ -260,10 +261,11 @@ console.log(`${tools.length} tools:`, tools.map((tool) => tool.name).join(', '))
 if (tools.some((tool) => tool.name === 'search_threads')) {
   const found = await rpc('tools/call', { name: 'search_threads', arguments: { query: 'in:inbox', pageSize: 1 } })
   const messageId = found.structuredContent?.threads?.[0]?.messages?.[0]?.id
-  if (!messageId) console.log('The inbox is empty. Send an email to it and run this again.')
+  if (found.resultType === 'input_required') console.log('Google asks for an approval of the search')
+  else if (!messageId) console.log('The inbox is empty. Send an email to it and run this again.')
   else {
     const read = await rpc('tools/call', { name: 'get_message', arguments: { messageId } })
-    console.log(read.resultType === 'input_required' ? 'Google asks for an approval' : 'Read one email: OK')
+    console.log(read.resultType === 'input_required' ? 'Google asks for an approval of the read' : 'Read one email: OK')
   }
 }
 ```
