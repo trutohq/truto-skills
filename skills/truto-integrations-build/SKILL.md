@@ -55,7 +55,7 @@ Plan-limit errors you can meet while verifying with a live account:
 | Error | Action |
 |-------|--------|
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Skip live verification, or ask the person to add a card (dashboard Settings > Billing), or wait for `resets_at`. |
-| 402 `free_plan_connection_limit` | Over 25 active connections on Free. Delete an unused connection, or add a card. |
+| 402 `free_plan_connection_limit` | Over 25 active connections on Free after a 7-day grace, or 25 already on a team that isn't verified. Delete an unused connection, or add a card. |
 | 429 `truto_app_call_limit` | Truto's Google or QuickBooks app free calls are used. Add a card, or use the person's own OAuth app. |
 | 429 without `truto_is_remote_error` | Truto's own limit. Wait `Retry-After`. |
 | 429 with `truto_is_remote_error: true` | The app's own limit. Wait `Retry-After`; the integration's `rate_limit` config should detect it (see [Known Mistakes](references/known-mistakes.md)). |

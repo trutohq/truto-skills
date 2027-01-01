@@ -29,13 +29,15 @@ Errors you can see in CLI output (the body has `truto_error_code`). Never retry 
 | Status, `truto_error_code` | Next action |
 | --- | --- |
 | 429 `free_plan_call_limit` | Free's 25,000 monthly calls are used. Tell the person to add a card (Pay as you go), or wait for `resets_at` (start of the UTC month). Stop bulk work. |
-| 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace (checked when the end user finishes connecting or on `POST /integrated-account`, not at `link-tokens create`). Delete a connection with `truto accounts delete <id>`, or add a card. |
+| 402 `free_plan_connection_limit` | More than 25 active connections on Free, after a 7-day grace, or 25 already on a Free team that isn't verified (checked when the end user finishes connecting or on `POST /integrated-account`, not at `link-tokens create`). Delete a connection with `truto accounts delete <id>`, or add a card. |
 | 400 `truto_app_connection_limit` | Your team's plan sets a limit on connections through Truto's own OAuth app for this integration, and it is reached. No standard plan sets one. Add a card, or connect with your own OAuth app. |
 | 429 `truto_app_call_limit` | Free calls on Truto's own Google or QuickBooks OAuth app are used. It never resets. Add a card, or use your own OAuth app. |
 | 402 `unified_add_on_required`, `add_on_required` | The command needs Pro. Use `truto proxy` instead, or turn on Pro in the dashboard. |
 | 429 `spend_limit_reached` | The team's hard spend limit is hit. Raise it in Settings > Billing. |
 | 402 `billing_restricted`, `truto_app_balance_empty` | Payment problem. The person must update the card in Settings > Billing. |
-| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). Wait `Retry-After` (10), then retry. |
+| 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). A [Free team that isn't verified](../truto/references/plans-and-billing.md#free-teams-that-arent-verified): 300 in 60 s, 30 in 60 s through Truto's own OAuth apps, or 30 test calls in an hour. Wait `Retry-After`, then retry. |
+| 429 `people_limit_reached` | A Free team that isn't verified: the call would reach more than 10 people in an hour or 20 in 24 hours, so it was not sent. With `Retry-After`, wait for it. Without, send the call to fewer people. Or the person adds a card. |
+| 402 `free_plan_batch_limit` | A Free team that isn't verified: `truto batch` stops after 100 requests or 60 s. Never send the whole batch again: [find what is left](../truto/references/plans-and-billing.md#when-a-batch-stops). |
 | 429 `plan_daily_limit` | Daily cap on sync runs, workflow runs, daemon job runs or webhook deliveries. A new sync or daemon job run gets the 429; scheduled runs and workflows are skipped, not retried. Wait for `resets_at` (00:00 UTC), or ask support@truto.one. |
 | 429 `plan_concurrent_sync_runs` | Too many sync runs at once. Wait `Retry-After` (60), or for running syncs to end. |
 | 400 `plan_count_limit` | A create over a `max_*` limit (for example `max_sync_jobs`; body has `limit_key`, `limit`, `used`). It does not reset. Delete one, or contact support@truto.one. |
@@ -120,7 +122,7 @@ truto whoami
 truto whoami -o json        # machine-readable
 ```
 
-CLI 1.0.50 and later also print `team_verified`, when the API sends it. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Truto has not verified <team>" on the connect screen. The CLI cannot add the card: `/billing/*` answers `403` to an API token. `truto limits` (CLI 1.0.50+) prints the team's plan, every limit by its key (the `limit_key` in a 402, 429 or 400 error), what is used and when it resets; `-o json` gives the `GET /team/{id}/limits` body. Run it before bulk exports, syncs or load tests.
+CLI 1.0.50 and later also print `team_verified`, when the API sends it. It is false until a team admin adds a card in the dashboard (Settings > Billing) or support@truto.one verifies the team; until then end users see "Test connection" on the connect screen of a Free team in place of its name, or "Truto has not verified <team>" on any other plan. The CLI cannot add the card: `/billing/*` answers `403` to an API token. `truto limits` (CLI 1.0.50+) prints the team's plan, every limit by its key (the `limit_key` in a 402, 429 or 400 error), what is used and when it resets; `-o json` gives the `GET /team/{id}/limits` body. Run it before bulk exports, syncs or load tests.
 
 Credentials are stored in `~/.truto/config.json` on macOS/Linux (`%USERPROFILE%\.truto\config.json` on Windows). Manage multiple profiles:
 
