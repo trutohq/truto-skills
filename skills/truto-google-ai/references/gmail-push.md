@@ -4,6 +4,8 @@ How a product gets each new email without searching. The setup comes first: [ste
 
 The loop: a webhook says that the mailbox changed > ask which messages are new since the stored history ID > read each one with `get_message` > store the new history ID.
 
+**Check this first.** Connect the developer's own account with `oauth2_agent`, subscribe it, and send it one email from another address. Go live with push only after that webhook arrived.
+
 ## The webhook
 
 ```json
@@ -24,11 +26,12 @@ In the handler:
 
 1. Check `X-Truto-Signature` on the raw body with the webhook's `secret`. See [how to verify](../../truto/references/webhooks-and-notifications.md#verify-and-respond).
 2. Go on only for `payload.resource` `emails/emails` and a connection made for AI. If the same mailbox also has a normal connection, each change can send one webhook for each of them.
-3. Put the work in a queue and answer `200`. Handle one webhook at a time for each account.
+3. The same webhook also gets `integrated_account:active`, when a user has connected: see [step 3 of the skill](../SKILL.md#3-connect-a-user-and-create-the-mcp-server).
+4. Put the work in a queue and answer `200`. Handle one webhook at a time for each account.
 
 ## From a webhook to the new emails
 
-`store` and `readEmail` are the product's own. `readEmail` calls `get_message` ([Call a tool](./build-it-in.md#call-a-tool)).
+`store` is the product's own, and `readEmail` is below.
 
 ```ts
 type Store = {
@@ -84,8 +87,28 @@ Call it with `String(payload.records[0].history_id)`.
 
 - **Store the new ID last.** If you store it before the last page is read, you lose the emails between the two IDs.
 - **Keep `labelId=INBOX`.** Without it, the list also has the user's sent mail and drafts.
-- **Skip what you have read,** because Google can send a notice twice. Skip a message that the user has deleted since.
+- **Skip what you have read,** because Google can send a notice twice.
 - Keep one history ID for each connection.
+
+**Read one email.** No user is there when a notice comes, and one bad email must not stop the others. So `readEmail` throws only when the call itself failed, and then the next notice reads the same emails again:
+
+```ts
+export async function readEmail(accountId: string, messageId: string) {
+  const args = { messageId }
+  const result = await callTool(await mcpUrlOf(accountId), 'get_message', args)
+  if (result.resultType === 'input_required') {
+    // Google wants an approval. Show the question when the user is back.
+    await saveQuestion(accountId, { name: 'get_message', args, ...approvalQuestion(result), requestState: result.requestState })
+  } else if (result.isError) {
+    // For example, the user has deleted the email. Keep the reason, and try again once a day for a few days at most.
+    await saveFailedEmail(accountId, messageId, result.content[0].text)
+  } else {
+    await useNewEmail(accountId, toolData(result))
+  }
+}
+```
+
+`callTool`, `toolData` and `approvalQuestion` are in [Call Google's tools](./build-it-in.md). The other functions are the product's own.
 
 ## Once a day, without a webhook
 
@@ -136,11 +159,13 @@ Check in this order:
 
 ## With the person's own Google client
 
-Google then sends its notices to a topic in the person's own Google Cloud project, and the product reads them there. Truto sends no webhook for them. Follow [Use your own Google client](https://truto.one/docs/guides/integrations/google-ai-agents#use-your-own-google-client), and subscribe each connection with the topic:
+Google then sends its notices to a topic in the person's own Google Cloud project, and the product reads them there. Truto sends no webhook for them. Set up the topic with steps 1 to 4 of [New mail on your own Google app](https://truto.one/docs/guides/integrations/google#new-mail-on-your-own-google-app), and subscribe each connection with it:
 
 ```bash
 truto integrated-accounts subscribe-webhook <account_id> --args '{"topic_name":"projects/<project_id>/topics/<topic>"}'
 ```
+
+After each notice, read the history as above. The new history ID is the `historyId` in Google's message.
 
 ## Calendar and Drive
 

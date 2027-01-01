@@ -86,7 +86,7 @@ Gmail tools used most:
 
 ## Approvals
 
-Google decides on each call if the user must approve it. On every account, sending mail to another person and moving an item to the trash ask. On a company account, reading something from outside the company can ask too.
+Google decides on each call if the user must approve it. On every account, sending mail to another person and moving an item to the trash ask. On a company account, reading something from outside the company can ask too. Before a company uses the product, check this with that company's own test account.
 
 **1. The first call does nothing yet.** It answers `resultType: "input_required"`, with the question in `inputRequests` and a `requestState`:
 
@@ -170,7 +170,7 @@ export async function getAttachment(mcpUrl: string, messageId: string, partId?: 
   return Buffer.from(file.resource.blob, 'base64')
 }
 
-const message = await callTool(mcpUrl, 'get_message', { messageId, messageFormat: 'FULL_CONTENT' })
+const message = await callTool(mcpUrl, 'get_message', { messageId })
 if (message.resultType === 'input_required') {
   // Ask the user: see Approvals.
 } else if (message.isError) {
@@ -183,7 +183,7 @@ if (message.resultType === 'input_required') {
 }
 ```
 
-- `messageFormat: "FULL_CONTENT"` is needed: it adds `attachments`, each with `filename`, `mimeType` and `partId`. Leave `partId` out only when the attachment has none.
+- `get_message` gives `attachments`, each with `filename`, `mimeType` and `partId`. Only its formats `MINIMAL` and `METADATA_ONLY` leave them out. Leave `partId` out only when the attachment has none.
 - **One file at a time.** Do not fetch them in parallel.
 - **Up to 10 MB for each file.** A larger one answers `isError: true` with its size and the limit, and nothing is downloaded. Trying again gives the same answer.
 - One file is 2 calls.
