@@ -11,7 +11,7 @@ Truto is integration infrastructure that connects SaaS products and AI agents to
 Building one integration is easy now. Running it for every customer is the hard part: each customer's auth and token refresh, rate limits, pagination, webhooks, and the app changing its API. Truto runs that part.
 
 - **SaaS products**: customers connect their accounts in Truto's Connect UI (Truto Link). Your backend calls each app through the **Proxy API** (the app's own API, any app) or a **unified API** (one schema per category).
-- **AI agents**: each connected account gets its own MCP server, scoped by method and tag, with an expiry. It works in Claude, ChatGPT and Cursor. See [MCP Tokens](./references/mcp-tokens.md).
+- **AI agents**: each connected account gets its own MCP server, scoped by method and tag, with an expiry. It works in Claude, ChatGPT and Cursor. See [MCP Tokens](./references/mcp-tokens.md). For Gmail, Google Calendar or Google Drive, follow the [truto-google-ai](../truto-google-ai/SKILL.md) skill: AI uses a sign-in of its own there.
 - **Pass-through by default**: Truto reads each app live and keeps no copy of customer records. Sync jobs can copy data to your own datastore.
 - **Missing integration**: build it from the app's API docs with `truto integrations build` (free on every plan), or ask Truto to build it (48 hours).
 
@@ -411,5 +411,6 @@ All API requests use Bearer token authentication. The API token is server-side o
 
 - **Truto CLI** — for setup tasks (creating integrations, connecting test accounts, exploring resources, debugging API calls). The CLI is an admin and debugging tool you run in the terminal; this skill is for the integration code that lives in your application.
 - **Truto Link SDK** — for embedding the Truto connection UI in a frontend application using `@truto/truto-link-sdk` (popup mode, RapidForm, file pickers, error handling).
+- **[truto-google-ai](../truto-google-ai/SKILL.md)** — for Gmail, Google Calendar and Google Drive in an AI product or agent, from the sign-in for AI agents to new-mail push and approvals.
 - **truto-jsonata** — for writing JSONata expressions inside Truto config: unified API mapping overrides (`response_mapping`, `query_mapping`, `request_body_mapping`, `error_mapping`, etc.), custom unified model definitions, per-account overrides, environment integration overrides (auth/pagination/rate-limit/webhooks), sync job templates, workflows, daemon jobs, and scheduled actions. Documents the custom `$` functions added by `@truto/truto-jsonata` on top of standard JSONata. Pair with [Unified API Customization](./references/unified-api-customization.md) when modifying unified mappings — use **`truto jsonata eval`** to test any expression locally (see [Iterate locally](./references/unified-api-customization.md#3-iterate-locally)).
 

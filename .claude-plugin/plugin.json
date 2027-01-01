@@ -1,6 +1,6 @@
 {
   "name": "truto",
-  "description": "Official plugin for Truto: integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). Skills for the Proxy and unified APIs, MCP servers, CLI, JSONata, Link SDK and API conventions.",
+  "description": "Official plugin for Truto: integration infrastructure that connects SaaS products and AI agents to any app (1,500+ integrations). Skills for the Proxy and unified APIs, MCP servers, CLI, JSONata, Link SDK, API conventions, and Gmail, Calendar and Drive for AI.",
   "author": {
     "name": "Truto",
     "url": "https://truto.one"
@@ -24,6 +24,9 @@
     "hris",
     "ats",
     "ticketing",
-    "accounting"
+    "accounting",
+    "gmail",
+    "google-calendar",
+    "google-drive"
   ]
 }

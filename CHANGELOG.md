@@ -8,6 +8,10 @@ Dates are `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- `skills/truto-google-ai/` — New skill: set up Gmail, Google Calendar and Google Drive for an AI product or agent, from start to finish. What to ask first, the setup of an environment with the CLI, the sign-in for AI agents (`oauth2_agent`) with its two Gmail scope lists, an MCP server for each connection, plain HTTP tool calls, approvals (`input_required`), attachments (`truto_get_attachment`), new-mail push from a stored history ID, what not to do, free calls, price and weights, and a check at the end. Linked from `truto`, `truto-cli`, `truto-quickstart`, `truto-api-conventions`, the Cursor rule, `README.md` and `AGENTS.md`.
+
 ### Changed
 
 - `skills/truto/references/connection-flow.md` — A team can have 4 people linking a phone at once. The next one gets `429` `truto_device_login_limit` with `Retry-After`.
