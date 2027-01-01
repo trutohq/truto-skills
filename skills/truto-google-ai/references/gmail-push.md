@@ -49,7 +49,7 @@ export async function onMailboxChanged(
 ) {
   const storedId = await store.getHistoryId(accountId)
   if (!storedId) {
-    // The first notice, sent when the account was subscribed: the starting point.
+    // No starting point was stored before the subscribe. New mail before this notice is not read.
     await store.setHistoryId(accountId, newId)
     return
   }
@@ -88,7 +88,7 @@ Call it with `String(payload.records[0].history_id)`.
 - **Store the new ID last.** If you store it before the last page is read, you lose the emails between the two IDs.
 - **Keep `labelId=INBOX`.** Without it, the list also has the user's sent mail and drafts.
 - **Skip what you have read,** because Google can send a notice twice.
-- Keep one history ID for each connection.
+- Keep one history ID for each connection. Store the first one before you subscribe ([step 4 of the skill](../SKILL.md#4-turn-on-new-mail-push-gmail-only-if-asked)). Without it, the first notice sets the starting point, and the email that caused that notice is skipped.
 
 **Read one email.** No user is there when a notice comes, and one bad email must not stop the others. So `readEmail` keeps what it could not read, and goes on. It throws only when the request itself failed, and then the next notice reads the same emails again:
 
@@ -121,7 +121,7 @@ curl 'https://api.truto.one/custom/gmail/v1/users/me/profile?integrated_account_
   -H "Authorization: Bearer $TRUTO_API_TOKEN"
 ```
 
-The ID is in `result.historyId`. This call returns no email. It is the one use of the Custom API here.
+The ID is in `result.historyId`. This call returns no email. It is the same call as before the subscribe, and the one use of the Custom API here.
 
 ## The history call answers 404
 

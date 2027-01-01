@@ -169,7 +169,7 @@ Take the newest one. Its `status` must be `active` and its `authentication_metho
 
 1. Read the account. Go on only when its `tenant_id` is a user of this product who asked to connect, because the webhook gets the events of every account in the environment, and when its `authentication_method` is `oauth2_agent`. Compare its scopes as above. Store its ID for the user.
 2. Create the server with `POST /integrated-account/<account_id>/mcp` and the body `{"name": "Read mail", "config": {"methods": ["read"]}}`. Store `url` from the answer as a secret, beside the account ID.
-3. For push, check `has_webhook_lookup_key` and subscribe the account (step 4). Do this last: the first notice comes at once, and the product must know the account by then.
+3. For push, check `has_webhook_lookup_key`, store the mailbox's history ID and subscribe the account (step 4). Do this last: the first notice can come at once, and the product must know the account by then.
 
 The event `integrated_account:authentication_error` says that the user must sign in again: the account's status is then `needs_reauth`. Make the link for that account, with the body `{"integrated_account_id": "<account_id>", "persist_previous_context": true}` in place of `--tenant-id` (`-b '<body>'` on the command line) and the same `--sign-in` and `--scopes`. The second field keeps what is stored on the account ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
 
@@ -207,14 +207,17 @@ The event `integrated_account:authentication_error` says that the user must sign
 
 ```bash
 truto accounts get <account_id> -o json --select id,status,has_webhook_lookup_key
+curl 'https://api.truto.one/custom/gmail/v1/users/me/profile?integrated_account_id=<account_id>' \
+  -H "Authorization: Bearer $TRUTO_API_TOKEN"
 truto integrated-accounts subscribe-webhook <account_id>
 ```
 
 - `has_webhook_lookup_key` must be `true` before you subscribe. If it is not, see [the account is not ready](./references/gmail-push.md#the-account-is-not-ready).
-- The command fails with the reason when Truto or Google refuses. Truto starts Gmail's watch on the inbox and renews it every day. Do not send a topic name, except with the person's own Google client.
+- The second call gives the mailbox's history ID in `result.historyId`. Store it before you subscribe: it is the starting point for reading new mail. After a reconnect, keep the ID that is already stored.
+- The subscribe command fails with the reason when Truto or Google refuses. Truto starts Gmail's watch on the inbox and renews it every day. Do not send a topic name, except with the person's own Google client.
 - In the product, this is `POST /integrated-account/<account_id>/subscribe-webhook`. It answers `200` also for a refusal: when `success` is `false`, the reason is in `error`. When `renewal_error` is there, the daily renewal is not set: subscribe again if `renewal_retry` is `true`. A `409` means that another subscribe or unsubscribe of this account is running: try again after a minute. More on subscribing any app: [Inbound webhooks](../truto/references/webhooks-and-notifications.md#inbound-webhooks).
 
-Google sends a first notice at once. It carries the first history ID, which is the starting point for reading new mail. What the webhook holds, and the code that turns it into emails, is in [Gmail push](./references/gmail-push.md).
+Google sends a first notice at once when nobody watches the mailbox yet. When Truto already watches it, for example through the same mailbox's normal connection or an earlier subscribe, the first notice comes with the next change. So do not wait for a notice to get the starting point. What the webhook holds, and the code that turns it into emails, is in [Gmail push](./references/gmail-push.md).
 
 ## 5. Build it into the product
 
