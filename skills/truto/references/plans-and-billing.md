@@ -37,7 +37,7 @@ For an agent working for a person with no account: the person runs `truto signup
 | Custom unified models, datastores, log streaming, SSO, static gates, own key store, custom OAuth callback domain | Pro (Free: 30-day trial) | 402 `add_on_required` |
 | White-label Connect UI (no Truto branding) | Pro (or the 30-day trial), a verified team and a Terms link | 402 `add_on_required`, 403 `team_not_verified`, 400 `tos_link_required` |
 | More than 25,000 calls a month, more than 25 connections | Pay as you go (add a card) | 429 `free_plan_call_limit`, 402 `free_plan_connection_limit` |
-| More than the [limits of a Free team that isn't verified](#free-teams-that-arent-verified) | A verified team (add a card) | 429 `plan_api_rate_limit`, 429 `people_limit_reached`, 402 `free_plan_batch_limit`, 402 `test_connection_limit` |
+| More than the [limits of a Free team that isn't verified](#free-teams-that-arent-verified) | A verified team (add a card) | 429 `plan_api_rate_limit`, 429 `people_limit_reached`, 402 `free_plan_batch_limit` ([When a batch stops](#when-a-batch-stops)), 402 `test_connection_limit` |
 
 Unified installs stop on day 31 of the trial; calls and syncs on what is installed keep working 7 more days (to day 38). After that, call the app through the Proxy API or turn on Pro.
 
@@ -89,7 +89,7 @@ This rule starts on 1 January 2027 at 00:00 UTC, on every plan billed by calls. 
 - A `record:meta` event is 1 call too. When it says that Truto couldn't send a change (`raw_event_type` `record_unavailable`), it is free if a request for that change counted, or if Truto already tried to deliver the change.
 - A webhook that counts is 1 call at the normal price for every app. It is never weighted, even for accounts on Truto's own Google app.
 - After Free's 25,000 calls, or past a spend limit with hard stop on, Truto refuses API calls, and new sync job and workflow runs do not start. Webhooks still arrive and still count; past a spend limit you are still charged for them.
-- A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours, counted from the first one. Later events are kept as `failed` for up to 48 hours, and are free. `last_error` on `GET /webhook-event?status=failed` gives the limit and when deliveries start again. Resend them then with `POST /webhook-event/resend`. Adding a card lifts the limit.
+- A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours, counted from the first one. Later events are kept as `failed` for up to 48 hours, and are free. `last_error` on `GET /webhook-event?status=failed` gives the limit and when deliveries start again. Resend them then with `POST /webhook-event/resend`. A sync job's file over the limit is not kept: the run fails, and you run the job again when the 24 hours end. Adding a card lifts the limit.
 - To see what counted, read `webhook_billable` on a successful delivery's log row (`GET /log?log_type=webhook`): `true` when the webhook counted as a call, `false` when it was free. On rows from before 1 January 2027, `true` marks an event about Truto's own objects.
 
 Example, one month on Pay as you go with 205,000 webhooks delivered to one endpoint:
@@ -119,7 +119,11 @@ Customers can connect Google, Microsoft and QuickBooks through Truto's OAuth app
 
 ## Verify your team
 
-Until the team is verified, end users see "Truto has not verified <team>" on the connect screen (the intro screen and each integration screen), and the team cannot remove Truto branding, even with Pro.
+Until the team is verified, the connect screen says so, and the team cannot remove Truto branding, even with Pro. What people see depends on the plan:
+
+- **Free team, anybody outside the team:** "Test connection" in place of the team's name, logo and colours, and a notice that Truto has not checked who made the page.
+- **Free team, its own members signed in to Truto:** the team's brand, with no warning.
+- **Any other plan, everybody:** the team's name and "Truto has not verified <team>", on the intro screen and each integration screen.
 
 A team admin verifies the team by adding a card in **Settings > Billing**. support@truto.one can also verify a team. A card dispute unverifies it. Check with `truto whoami -o json` (`team_verified`, CLI 1.0.50 and later) or `GET /team` (`is_verified`).
 
@@ -137,7 +141,7 @@ A Free team that isn't verified has these limits on top of the Free plan's. Addi
 | Calls through all of Truto's own OAuth apps together | 30 per 60 s | 429 `plan_api_rate_limit`, `Retry-After: 60`. Not on your own OAuth app |
 | Test calls: validate an account, refresh its credentials, run its post-install step, subscribe or unsubscribe its webhook, send a test webhook event, resend an event, test a notification or observability destination or a datastore | 30 an hour, together | 429 `plan_api_rate_limit`, `Retry-After` until the hour ends |
 | People your calls reach by email, chat message, invite and the like (Unified, Proxy, Custom API, MCP tools, sync jobs, workflows) | 10 in an hour and 20 in 24 hours | 429 `people_limit_reached`, and the call is not sent |
-| One `POST /batch-request` | 100 requests to the app and 60 s | 402 `free_plan_batch_limit`, with the results so far |
+| One `POST /batch-request` | 100 requests to the app and 60 s | 402 `free_plan_batch_limit`. See [When a batch stops](#when-a-batch-stops) |
 | Connects and reconnects | 20 in 24 hours | 402 `test_connection_limit` in the connect UI |
 | Active connections | 25, with no 7-day grace | 402 `free_plan_connection_limit` |
 | Webhook deliveries | 10,000 in 24 hours | The event is kept as `failed`. A sync job's file is not kept and the run fails: run the job again |
@@ -197,7 +201,7 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 | 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). `Retry-After: 10`. A [Free team that isn't verified](#free-teams-that-arent-verified): 300 in 60 s, 30 in 60 s through Truto's own OAuth apps, or 30 test calls in an hour | Wait `Retry-After`, then retry. Adding a card raises the limits of a team that isn't verified |
 | 429 `people_limit_reached` | Free team that isn't verified: the call would reach more than 10 people in an hour or 20 in 24 hours, so it was not sent. `people_limit` has `scope`, `window`, `limit`, `people` and `resets_at` | With `Retry-After`, wait for it. Without, this one call is too big: send it to fewer people. Or add a card |
 | 503 `people_limit_unavailable` | Truto could not count the people the call reaches, so it was not sent | Retry after 5 s |
-| 402 `free_plan_batch_limit` | Free team that isn't verified: the batch stopped after 100 requests, after 60 s, or at the rate of Truto's own OAuth apps (`reason`). `result` and `errors` hold what it did | Never send the whole batch again, because that repeats its writes. Send only the rest. Or add a card |
+| 402 `free_plan_batch_limit` | Free team that isn't verified: the batch stopped after 100 requests, after 60 s, or at the rate of Truto's own OAuth apps (`reason`). `result` and `errors` hold the answers so far, but can leave out a write that went through | Never send the whole batch again. Follow [When a batch stops](#when-a-batch-stops). Or add a card |
 | 402 `test_connection_limit` | Free team that isn't verified: 20 connects and reconnects in 24 hours. The connect UI gets it, not your API call | Connect again at `resets_at`, or add a card |
 | 403 `test_connection_members_only` | Free team that isn't verified: somebody outside the team opened a connect form only its members can open | Sign in to Truto in that browser, or add a card |
 | 503 `team_limits_unavailable` | Truto could not read the limits, or could not count a test call of a Free team that isn't verified | Retry after 60 s |
@@ -206,6 +210,21 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 | 400 `plan_count_limit` | A create when the environment or team is at a `max_*` limit (for example `max_sync_jobs`). The body has `limit_key`, `limit` and `used`. It does not reset | Delete one, or contact support@truto.one to raise the limit |
 | 503 `free_plan_limits_unavailable` | Truto cannot check the limits right now (Free team) | Retry after 60 s |
 
+### When a batch stops
+
+A batch of a Free team that isn't verified can stop before its end with `402` `free_plan_batch_limit`. Never send the same batch again, because that repeats its writes. A write without `persist: true` is missing from the answer, also when it went through:
+
+- `result` holds a proxy resource's answer only when the resource has `persist: true`. An empty answer is never in it. `result` and `errors` are grouped by resource.
+- `requests_made` counts retries too, and `requests_waiting` is a minimum. Don't use them to decide where to go on.
+
+Find what is left:
+
+1. Compare `result` and `errors` with the requests in the batch.
+2. Look in the app (a `list` or `get`) for each write that is in neither, and for each write whose error has `truto_write_result: unclear`. If its record is there, the write is done.
+3. Send only what is left in a new batch. Fix a request that failed before you send it again.
+
+Before you send a batch: set `persist: true` on every write, and keep the batch well under 100 requests, because retries count.
+
 ### Which limit errors to retry
 
 - A `402` is never retried.
@@ -213,6 +232,6 @@ Each error body has `truto_error_code` and a message with the fix. Most 429s car
 - `429` `truto_app_call_limit`: never resets. Add a card, or use your own OAuth app.
 - `429` `plan_api_rate_limit` and `plan_concurrent_sync_runs`: clear after `Retry-After`.
 - `429` `people_limit_reached`: clears after `Retry-After`. With no `Retry-After`, waiting never helps: send the call to fewer people.
-- `402` `free_plan_batch_limit`: never send the same batch again. Send only the rest in a new one.
+- `402` `free_plan_batch_limit`: never send the same batch again. Follow [When a batch stops](#when-a-batch-stops).
 - `429` `plan_daily_limit`: clears at `resets_at` (00:00 UTC).
 - A `429` with `truto_is_remote_error: true` is the app's. One with no `truto_error_code` and no `truto_is_remote_error` is a Truto rate limit (wait `Retry-After`).

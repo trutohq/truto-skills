@@ -50,7 +50,7 @@ Truto's own errors carry `truto_error_code`. Branch on it, not on the message.
 | 429 `free_plan_call_limit` | The 25,000 free calls are used. Tell the person to add a card, or wait for `resets_at` |
 | 429 `plan_api_rate_limit` | More than 250 API requests in 10 s across the team on Free (1,000 on Pay as you go). A Free team that isn't verified: 300 in 60 s, 30 in 60 s through Truto's own OAuth apps, or 30 test calls in an hour. Wait `Retry-After`, then retry |
 | 429 `people_limit_reached` | A Free team that isn't verified: the call would reach more than 10 people in an hour or 20 in 24 hours, so it was not sent. With `Retry-After`, wait for it. Without, send the call to fewer people. Or ask the person to add a card |
-| 402 `free_plan_batch_limit` | A Free team that isn't verified: a batch stops after 100 requests or 60 s. Send only the rest, never the whole batch again |
+| 402 `free_plan_batch_limit` | A Free team that isn't verified: a batch stops after 100 requests or 60 s. Never send the whole batch again: [find what is left](./references/plans-and-billing.md#when-a-batch-stops) |
 | 402 `unified_add_on_required` | Unified API without Pro, after the trial. Use the Proxy API, or ask the person to turn on Pro |
 | 402 `add_on_required` | Another Pro feature without Pro. Ask the person to turn on Pro |
 | 402 `free_plan_connection_limit`, 402 `billing_restricted`, 400 `truto_app_connection_limit` | Over 25 connections on Free (25 already on a team that isn't verified), 14 days unpaid, or a limit your team's plan sets on Truto's own OAuth app (no standard plan does). Shown when the end user finishes connecting. Needs a card or payment in the dashboard; for `truto_app_connection_limit`, the developer can also connect with their own OAuth app |
@@ -278,7 +278,7 @@ await openTrutoLink(await getLinkToken({ tenantId: "tenant-123" }));
 await openTrutoLink(await getLinkToken({ integratedAccountId: "existing-account-id" }));
 ```
 
-The end user sees "Truto has not verified <team>" on the connect screen until a team admin adds a card in Settings > Billing. Until then the team can connect and reconnect 20 times in 24 hours (`402 test_connection_limit`). White-label branding needs Pro and a verified team. See [Plans and Billing](./references/plans-and-billing.md#verify-your-team). For popup mode, same-window redirects, RapidForm, file pickers and errors, see the **Truto Link SDK** skill.
+Until a team admin adds a card in Settings > Billing, people outside a Free team see "Test connection" on the connect screen in place of the team's name, logo and colours, and the team can connect and reconnect 20 times in 24 hours (`402 test_connection_limit`). White-label branding needs Pro and a verified team. See [Plans and Billing](./references/plans-and-billing.md#verify-your-team). For popup mode, same-window redirects, RapidForm, file pickers and errors, see the **Truto Link SDK** skill.
 
 ### 4. Wait for the account to become active
 

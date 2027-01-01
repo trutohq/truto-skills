@@ -163,7 +163,7 @@ Use these fields when reconnecting an existing account whose credentials have ex
 
 > **New account vs reconnect:** The API picks the flow from the fields you send: `tenant_id` (and `environment_id`) makes a new connection, and `integrated_account_id` makes a reconnect. Send the fields of one flow only. A request with `integrated_account_id` together with both `tenant_id` and `environment_id` is refused with `400`. Without `environment_id`, `integrated_account_id` wins: the request is a reconnect and `tenant_id` is ignored.
 
-The connect screen shows "Truto has not verified <team>" until a team admin adds a card in Settings > Billing ([Verify your team](./plans-and-billing.md#verify-your-team)).
+Until a team admin adds a card in Settings > Billing, people outside a Free team see "Test connection" on the connect screen in place of the team's name, logo and colours. On any other plan they see "Truto has not verified <team>" ([Verify your team](./plans-and-billing.md#verify-your-team)).
 
 ### Link Token Lifecycle
 

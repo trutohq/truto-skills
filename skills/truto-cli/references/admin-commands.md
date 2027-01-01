@@ -456,7 +456,7 @@ truto workflow-runs delete <id>
 
 ### Webhooks (`truto webhooks`)
 
-Outbound event delivery to your URLs. **Full CRUD.** From 1 January 2027, 00:00 UTC, an event about a changed record (`record:*`, `unified_webhook:*`) is one billed call when delivered, or free when Truto already made a counted request to fetch the record. Every other event is free. Inbound webhooks from apps are always accepted and never billed. See [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs). A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); at that cap deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`. A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours: later events are kept as `failed`, and you resend them when the 24 hours end.
+Outbound event delivery to your URLs. **Full CRUD.** From 1 January 2027, 00:00 UTC, an event about a changed record (`record:*`, `unified_webhook:*`) is one billed call when delivered, or free when Truto already made a counted request to fetch the record. Every other event is free. Inbound webhooks from apps are always accepted and never billed. See [What a webhook costs](../../truto/references/plans-and-billing.md#what-a-webhook-costs). A plan can cap daily webhook deliveries (`max_webhook_deliveries_per_day`); at that cap deliveries are never dropped, and new sync runs are refused with 429 `plan_daily_limit`. A Free team that isn't verified gets at most 10,000 webhook deliveries in 24 hours: later events are kept as `failed`, and you resend them when the 24 hours end. A sync job's file is not kept: the run fails, and you run the job again.
 
 ```bash
 truto webhooks list
@@ -720,7 +720,7 @@ truto docs delete <id>
 
 ### Link Tokens (`truto link-tokens`)
 
-Short-lived tokens for Truto Link connect flows (the Connect UI where customers link their accounts). **Create only.** `POST /link-token` is exempt from the per-token rate limit. Connection limits are not checked at mint; they show when the end user finishes connecting. Until the team is verified, end users see "Truto has not verified <team>" on the connect screen (a team admin adds a card in Settings > Billing).
+Short-lived tokens for Truto Link connect flows (the Connect UI where customers link their accounts). **Create only.** `POST /link-token` is exempt from the per-token rate limit. Connection limits are not checked at mint; they show when the end user finishes connecting. Until the team is verified (a team admin adds a card in Settings > Billing), end users see "Test connection" on the connect screen of a Free team in place of its name, or "Truto has not verified <team>" on any other plan.
 
 ```bash
 truto link-tokens create -b '{"tenant_id":"..."}'

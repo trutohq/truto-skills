@@ -206,7 +206,7 @@ Stack traces are never returned in production. Common status codes:
 |--------|---------|---|
 | 400 | Bad request (validation failed, malformed body) | Read `details.failures`; fix the body or query |
 | 401 | Missing or invalid authentication | Check the token and its environment |
-| 402 | A plan gate. `truto_error_code` says which: `unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `free_plan_batch_limit`, `truto_app_balance_empty`, `billing_restricted` | See [Plans and Billing](./plans-and-billing.md#limit-errors). For `unified_add_on_required`, turn on Pro or use the Proxy API |
+| 402 | A plan gate. `truto_error_code` says which: `unified_add_on_required`, `add_on_required`, `free_plan_connection_limit`, `free_plan_batch_limit`, `truto_app_balance_empty`, `billing_restricted` | See [Plans and Billing](./plans-and-billing.md#limit-errors). After `free_plan_batch_limit`, [find what is left](./plans-and-billing.md#when-a-batch-stops) before you send anything again. For `unified_add_on_required`, turn on Pro or use the Proxy API |
 | 403 | Authenticated but not allowed (e.g. integrated-account token hitting a disallowed endpoint) | Use an API token, or a different endpoint |
 | 404 | Resource not found | Check the route against capabilities |
 | 405 | Method not allowed | Check `methods[]` in capabilities |

@@ -80,7 +80,7 @@ A team is the top-level organizational unit. Each team has one or more environme
 | `PATCH` | `/team/:id` | Update a team |
 | `POST` | `/team/:id/invite` | Invite a user (admin only) |
 
-`GET /team` and `GET /team/:id` return `is_verified`. Until a team is verified, end users see "Truto has not verified <team>" on the connect screen, and the team cannot remove Truto branding, even with Pro. A team admin verifies the team by adding a card in the dashboard (Settings > Billing). `truto whoami -o json` shows `team_verified` (CLI 1.0.50 and later). See [Verify your team](./plans-and-billing.md#verify-your-team). `/billing/*` endpoints refuse API tokens (`403`): billing is dashboard-only.
+`GET /team` and `GET /team/:id` return `is_verified`. Until a team is verified, end users see "Test connection" on the connect screen of a Free team in place of its name, or "Truto has not verified <team>" on any other plan, and the team cannot remove Truto branding, even with Pro. A team admin verifies the team by adding a card in the dashboard (Settings > Billing). `truto whoami -o json` shows `team_verified` (CLI 1.0.50 and later). See [Verify your team](./plans-and-billing.md#verify-your-team). `/billing/*` endpoints refuse API tokens (`403`): billing is dashboard-only.
 
 ---
 
