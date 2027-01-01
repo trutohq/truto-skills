@@ -43,7 +43,8 @@ export async function callTool(
   })
   const body: any = await response.json()
   if (body.error || !response.ok) {
-    throw new Error(body.error?.message ?? `MCP call failed: ${response.status}`)
+    // A refusal by Truto, such as a used-up limit, has its reason in `message`.
+    throw new Error(body.error?.message ?? body.message ?? `MCP call failed: ${response.status}`)
   }
   return body.result
 }
@@ -54,7 +55,7 @@ export function toolData(result: any) {
 ```
 
 - `Mcp-Method` and `Mcp-Name` must match the body, or the call answers `400`.
-- Check every result before you read its data. `resultType: "input_required"` means Google wants an [approval](#approvals). `isError: true` means the call failed, with the reason in `result.content[0].text`. That is also how a used-up call limit and an ended sign-in show.
+- Check every result before you read its data. `resultType: "input_required"` means Google wants an [approval](#approvals). `isError: true` means the call failed, with the reason in `result.content[0].text`. An ended sign-in shows that way too. A used-up call limit shows that way or as a plain HTTP `429`, for which `callTool` throws the reason.
 - To list the tools with their arguments, send the method `tools/list` with the header `Mcp-Method: tools/list`, no `Mcp-Name`, and only `_meta` in `params`. They are in `result.tools`.
 
 ```ts
