@@ -39,7 +39,7 @@ For an agent working for a person with no account: the person runs `truto signup
 | More than 25,000 calls a month, more than 25 connections | Pay as you go (add a card) | 429 `free_plan_call_limit`, 402 `free_plan_connection_limit` |
 | More than the [limits of a Free team that isn't verified](#free-teams-that-arent-verified) | A verified team (add a card) | 429 `plan_api_rate_limit`, 429 `people_limit_reached`, 402 `free_plan_batch_limit` ([When a batch stops](#when-a-batch-stops)), 402 `test_connection_limit` |
 
-Unified installs stop on day 31 of the trial; calls and syncs on what is installed keep working 7 more days (to day 38). After that, call the app through the Proxy API or turn on Pro.
+Unified installs stop on day 31 of the trial; calls and syncs on what is installed keep working 7 more days (to day 38). After that, call the app through the Proxy API or turn on Pro. Webhooks about changes in a connected app, such as new mail, never stop for this: they keep coming after day 38, also without Pro. On Free, calls through Truto's Google app stop after 30 days, or sooner when the free calls are used: to go on reading the mail itself, add a card (Pay as you go).
 
 The Proxy API is on every plan, so default to it when the person has no Pro. Suggest Pro when they want one schema across apps in a category.
 
@@ -109,7 +109,7 @@ Customers can connect Google, Microsoft and QuickBooks through Truto's OAuth app
 
 | App | Price |
 |---|---|
-| Google (Gmail, Calendar, Drive, Docs, Contacts, Forms, Meet, Admin Directory) | $35 per 100,000 weighted calls. Most calls weigh 1. Calls Google prices higher weigh 2 (full Gmail thread, mailbox watch, bulk message changes, Drive exports). A Gmail search weighs 1 plus 1 per message read |
+| Google (Gmail, Calendar, Drive, Docs, Contacts, Forms, Meet, Admin Directory) | $35 per 100,000 weighted calls. Most calls weigh 1. Calls Google prices higher weigh 2 (full Gmail thread, mailbox watch, bulk message changes, Drive exports). A search through the Gmail API weighs 1 plus 1 per message read. Tool calls through Google's own MCP servers weigh 1 until 31 March 2027. From 1 April 2027 each tool has [its own weight](https://truto.one/docs/guides/integrations/google-mcp-tool-weights) |
 | QuickBooks | Reads (list, get, download) $500 per 100,000. Writes are normal $5 calls |
 | Microsoft (Outlook, OneDrive, Teams) | Normal $5 calls |
 
