@@ -16,6 +16,7 @@ Do the steps in order and do them yourself. The person only answers the question
 - **Do not read Google data for an AI through the Proxy, Custom or Unified API.** Read it with the tools of the MCP server. The two calls in the push steps are the exception: they return IDs, never an email.
 - **Do not print, log or commit an MCP URL or a webhook secret.** Anyone who has the URL can call the tools. The commands below write both to a private file, because Truto shows each of them only once.
 - **Do not reconnect an existing Google connection with `oauth2_agent`.** It moves that connection, and every other call on it, to the sign-in for AI agents. Leave it as it is and make a new one.
+- **Do not tell a user to remove Truto's access at Google before they connect again.** That ends every connection of their Google account, the normal one too.
 - **Do not send a bare `PATCH /environment-integration/{id}` with an `override`.** It replaces everything saved there. The `override-*` commands below keep the rest.
 
 ## 1. Find out what is needed
@@ -38,7 +39,8 @@ truto environment-integrations override-sign-in --help
 
 - If `whoami` fails, run `truto login`. The person approves it in the browser. No Truto account yet: follow https://truto.one/setup.md.
 - The commands here need CLI `1.0.59` or later. If `truto --version` is lower, or `override-sign-in` is an unknown command, run `truto upgrade`.
-- A token belongs to one environment. For a second one, run `truto login --profile-name production` and pass `-p production` to each command.
+- A token belongs to one environment. `whoami` shows the team, and `truto environments list -o json` shows the environment of this token.
+- **Do not change production by accident.** `truto login --profile-name production` also makes that profile the active one, so every later command without `-p` runs on production. After the login, go back with `truto profiles use <development_profile>`, and put `-p <profile>` on every command from then on.
 
 ## 2. Set up each environment, once
 
@@ -80,6 +82,8 @@ Do this for each user and each app. In the product it is part of the connect flo
 - Always send the first three: without them the connection fails.
 - Write each scope in full, as below. Truto drops a scope that is not on the list, and a short name such as `gmail.readonly` is not. When none is left, Google's page asks for the whole list, write access included.
 
+Without `--scopes`, a Gmail link asks for write access (`gmail.modify`) too. So always send it for Gmail.
+
 Read mail only:
 
 ```bash
@@ -98,7 +102,9 @@ truto link-tokens create --tenant-id <your_customer_id> --integration gmail --si
 
 For `googlecalendar` and `googledrive`, leave `--scopes` out. To keep those read only, limit the MCP server to `--methods read` below.
 
-The answer has the connect address in `connect_url`. In the product, send `POST /link-token` with `{"tenant_id": "<your_customer_id>", "scopes": ["openid", ...]}` and build the same address from its `link_token`:
+`<your_customer_id>` is the product's own ID of its customer. For the developer's own test, use one that no customer has, for example `test-google-ai`.
+
+The answer has the connect address in `connect_url`. It is meant to be shown: give it to the person who connects, and to nobody else. In the product, send `POST /link-token` with `{"tenant_id": "<your_customer_id>", "scopes": ["openid", ...]}` and build the same address from its `link_token`:
 
 ```
 https://app.truto.one/connect-account?link_token=<link_token>&integration=gmail&auth_format=oauth2_agent
@@ -106,7 +112,7 @@ https://app.truto.one/connect-account?link_token=<link_token>&integration=gmail&
 
 If the answer also has `connect_url_warning`, the page will not open as you asked: fix what it says first. When the sign-in for AI agents is off, the page offers the normal one, so go back to step 2.
 
-Ask the person to open the address and sign in to Google. It works once, within 7 days. Give it to them only: whoever opens it can connect an account.
+Ask the person to open the address and sign in to Google. It works once, within 7 days. Whoever opens it can connect an account, so do not log it or commit it.
 
 **Check the new account.** Look every 10 seconds, for up to 10 minutes:
 
@@ -132,7 +138,7 @@ Take the newest one. Its `status` must be `active` and its `authentication_metho
 2. Create the server with `POST /integrated-account/<account_id>/mcp` and the body `{"name": "Read mail", "config": {"methods": ["read"]}}`. Store `url` from the answer as a secret, beside the account ID.
 3. For push, check `has_webhook_lookup_key` and subscribe the account (step 4). Do this last: the first notice comes at once, and the product must know the account by then.
 
-The event `integrated_account:authentication_error` says that the user must sign in again: the account's status is then `needs_reauth`. Make the link for that account, with `--integrated-account-id <account_id>` in place of `--tenant-id` and the same `--sign-in` and `--scopes` ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
+The event `integrated_account:authentication_error` says that the user must sign in again: the account's status is then `needs_reauth`. Make the link for that account, with the body `{"integrated_account_id": "<account_id>", "persist_previous_context": true}` in place of `--tenant-id` (`-b '<body>'` on the command line) and the same `--sign-in` and `--scopes`. The second field keeps what is stored on the account ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
 
 ## 4. Turn on new-mail push (Gmail, only if asked)
 
@@ -159,7 +165,9 @@ The event `integrated_account:authentication_error` says that the user must sign
    ( umask 077; truto webhooks create -b '{"target_url":"https://<your_endpoint>","event_types":["record:updated","integrated_account:active","integrated_account:authentication_error"]}' -o json > "${TMPDIR:-/tmp}/truto-webhook.json" )
    ```
 
-   Put the `secret` in the product's environment variables. If `truto webhooks list -o json` already shows one for this address, use that one, and check that it has the three events.
+   Put the `secret` in the product's environment variables. Each environment has its own webhook and its own secret. If `truto webhooks list -o json` already shows one for this address, use that one, and check that it has the three events.
+
+   If nobody has the secret of that webhook any more, it cannot be read again. Create a new webhook for the same address, put its secret in the product, and then delete the old one with `truto webhooks delete <id>`. Ask the person first when the product is live: until the new secret is in, the product refuses the new webhook's events, and the old one must stay.
 4. After you install the Emails Unified API, wait 5 minutes before you subscribe an account. Until then, notices can be dropped.
 
 **For each connection, and again each time it reconnects:**
@@ -197,11 +205,12 @@ Give the AI model the tools' names and descriptions from `tools/list`. Leave `tr
 
 Tell the person this before they go live. On Truto's Google app:
 
-- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. A tool call then answers `isError: true` with the reason. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
+- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. A tool call then answers `isError: true` with the reason. `GET /team/<team_id>` shows when the 30-day trial ends, in `entitlements.trial_ends_at`; `truto limits` shows neither that nor these free calls. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
 - **Price:** $35 per 100,000 weighted calls. Only successful calls count. Listing the tools is free.
 - **Weights:** until 31 March 2027 each tool call counts as 1. From 1 April 2027 it depends on the tool. See the table below. One attachment is 2 calls.
 - **Push:** each page of the history call counts as 1 weighted call, and so does the daily profile call. Each `record:updated` webhook that your endpoint accepts is 1 normal API call: see [What a webhook costs](../truto/references/plans-and-billing.md#what-a-webhook-costs). So one new email is usually 1 webhook, 1 history call and 1 `get_message`.
-- **Company accounts:** on a Google Workspace account, Google can ask the user before a file, email or event from outside the company is read. An administrator can change this or block an action. Handle approvals on reads too. Before a company uses the product, check this with that company's own test account.
+- **Company accounts:** on a Google Workspace account, Google can ask the user before a file, email or event from outside the company is read. For mail it also asks on `search_threads`, when the search finds such an email. An administrator can change this or block an action. Handle approvals on reads too, also in a product that only reads. Before a company uses the product, check this with that company's own test account.
+- **Spam:** Google's tools cannot read an email in the spam folder, and a search leaves it out.
 
 Weights from 1 April 2027:
 
