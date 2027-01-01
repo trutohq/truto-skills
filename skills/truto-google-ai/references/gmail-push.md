@@ -25,9 +25,9 @@ It holds no email and no message ID. `history_id` can be a number or a string: s
 In the handler:
 
 1. Check `X-Truto-Signature` on the raw body with the webhook's `secret`. See [how to verify](../../truto/references/webhooks-and-notifications.md#verify-and-respond).
-2. Go on only for `payload.resource` `emails/emails` and a connection made for AI. If the same mailbox also has a normal connection, each change can send one webhook for each of them.
-3. The same webhook also gets `integrated_account:active`, when a user has connected: see [step 3 of the skill](../SKILL.md#3-connect-a-user-and-create-the-mcp-server).
-4. Put the work in a queue and answer `200`. Handle one webhook at a time for each account.
+2. `integrated_account:active` says that a user has connected: do the steps in [step 3 of the skill](../SKILL.md#3-connect-a-user-and-create-the-mcp-server).
+3. `record:updated` is new mail only when `payload.resource` is `emails/emails` and the connection was made for AI. Ignore the rest. If the same mailbox also has a normal connection, each change can send one webhook for each of them.
+4. Put the work in a queue that survives a restart, and answer `200`. Handle one webhook at a time for each account.
 
 ## From a webhook to the new emails
 
@@ -90,7 +90,7 @@ Call it with `String(payload.records[0].history_id)`.
 - **Skip what you have read,** because Google can send a notice twice.
 - Keep one history ID for each connection.
 
-**Read one email.** No user is there when a notice comes, and one bad email must not stop the others. So `readEmail` throws only when the call itself failed, and then the next notice reads the same emails again:
+**Read one email.** No user is there when a notice comes, and one bad email must not stop the others. So `readEmail` keeps what it could not read, and goes on. It throws only when the request itself failed, and then the next notice reads the same emails again:
 
 ```ts
 export async function readEmail(accountId: string, messageId: string) {
@@ -100,7 +100,8 @@ export async function readEmail(accountId: string, messageId: string) {
     // Google wants an approval. Show the question when the user is back.
     await saveQuestion(accountId, { name: 'get_message', args, ...approvalQuestion(result), requestState: result.requestState })
   } else if (result.isError) {
-    // For example, the user has deleted the email. Keep the reason, and try again once a day for a few days at most.
+    // The user has deleted the email, the free calls are used up, or the user must sign in again.
+    // Keep it and try again once a day. Drop it only when the reason says that the email does not exist.
     await saveFailedEmail(accountId, messageId, result.content[0].text)
   } else {
     await useNewEmail(accountId, toolData(result))
@@ -127,8 +128,9 @@ Google no longer knows the stored ID. It keeps one for at least a week as a rule
 
 1. Get the current history ID as above, and keep it aside.
 2. Search once with `search_threads` for the mail since the last read, for example `in:inbox after:2026/12/01`. Use the day before the last read, and follow `nextPageToken`.
-3. Read the messages you do not have yet. Compare message IDs, not threads: a reply in an old conversation keeps the thread's ID.
-4. Then store the history ID from point 1.
+3. Each thread shows at most 5 of its messages: get the rest with `get_thread`. Keep the messages that have `INBOX` in `labelIds` and a `date` after the last read. A thread also holds older mail and the user's own replies.
+4. Read the ones you do not have yet. Compare message IDs, not threads: a reply in an old conversation keeps the thread's ID.
+5. Then store the history ID from point 1.
 
 ## The account is not ready
 

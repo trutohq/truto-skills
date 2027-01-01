@@ -106,7 +106,7 @@ https://app.truto.one/connect-account?link_token=<link_token>&integration=gmail&
 
 If the answer also has `connect_url_warning`, the page will not open as you asked: fix what it says first. When the sign-in for AI agents is off, the page offers the normal one, so go back to step 2.
 
-Ask the person to open the address and sign in to Google. It works once. Give it to them only: whoever opens it can connect an account.
+Ask the person to open the address and sign in to Google. It works once, within 7 days. Give it to them only: whoever opens it can connect an account.
 
 **Check the new account.** Look every 10 seconds, for up to 10 minutes:
 
@@ -126,13 +126,13 @@ Take the newest one. Its `status` must be `active` and its `authentication_metho
 - `--methods read` gives a server that can only read: 8 tools for Gmail, 5 for Calendar. A call to any other tool is refused.
 - For drafts and sending, name the tools in place of `--methods`: `--tools search_threads,get_thread,get_message,truto_get_attachment,create_draft,send_message,reply`.
 
-**In the product,** let a webhook say that a user has connected, in place of the look every 10 seconds: the event `integrated_account:active` ([payload](../truto/references/connection-flow.md)). Then, in this order:
+**In the product,** let a webhook say that a user has connected, in place of the look every 10 seconds: the event `integrated_account:active` ([payload](../truto/references/connection-flow.md)). Create that webhook as in step 4, point 3, also when the product has no push. Then, in this order:
 
-1. Read the account, and go on only when its `authentication_method` is `oauth2_agent`. Store its ID for the user.
+1. Read the account. Go on only when its `tenant_id` is a user of this product who asked to connect, because the webhook gets the events of every account in the environment, and when its `authentication_method` is `oauth2_agent`. Compare its scopes as above. Store its ID for the user.
 2. Create the server with `POST /integrated-account/<account_id>/mcp` and the body `{"name": "Read mail", "config": {"methods": ["read"]}}`. Store `url` from the answer as a secret, beside the account ID.
-3. For push, subscribe the account (step 4). Do this last: the first notice comes at once, and the product must know the account by then.
+3. For push, check `has_webhook_lookup_key` and subscribe the account (step 4). Do this last: the first notice comes at once, and the product must know the account by then.
 
-When the status of one of these accounts becomes `needs_reauth`, the user must sign in again. Make the link for that account, with `--integrated-account-id <account_id>` in place of `--tenant-id` and the same `--sign-in` and `--scopes` ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
+The event `integrated_account:authentication_error` says that the user must sign in again: the account's status is then `needs_reauth`. Make the link for that account, with `--integrated-account-id <account_id>` in place of `--tenant-id` and the same `--sign-in` and `--scopes` ([reconnecting](../truto/references/connection-flow.md#reconnecting-an-existing-account)). The same event then comes again: keep the MCP server, and only subscribe again.
 
 ## 4. Turn on new-mail push (Gmail, only if asked)
 
@@ -153,13 +153,13 @@ When the status of one of these accounts becomes `needs_reauth`, the user must s
    truto environment-integrations override-shared-app-webhooks <environment_integration_id> --enable
    ```
 
-3. Create the webhook. The second event says that a user has connected. The `secret` is shown only now:
+3. Create the webhook. The second event says that a user has connected, and the third that a user must sign in again. The `secret` is shown only now:
 
    ```bash
-   ( umask 077; truto webhooks create -b '{"target_url":"https://<your_endpoint>","event_types":["record:updated","integrated_account:active"]}' -o json > "${TMPDIR:-/tmp}/truto-webhook.json" )
+   ( umask 077; truto webhooks create -b '{"target_url":"https://<your_endpoint>","event_types":["record:updated","integrated_account:active","integrated_account:authentication_error"]}' -o json > "${TMPDIR:-/tmp}/truto-webhook.json" )
    ```
 
-   Put the `secret` in the product's environment variables. If `truto webhooks list -o json` already shows one for this address, use that one, and check that it has both events.
+   Put the `secret` in the product's environment variables. If `truto webhooks list -o json` already shows one for this address, use that one, and check that it has the three events.
 4. After you install the Emails Unified API, wait 5 minutes before you subscribe an account. Until then, notices can be dropped.
 
 **For each connection, and again each time it reconnects:**
@@ -187,13 +187,17 @@ Adapt this code to the codebase: its language, its HTTP client, its storage.
 | Find and read Drive files | [Drive files](./references/build-it-in.md#drive-files) |
 | Read new mail after a webhook | [Gmail push](./references/gmail-push.md) |
 
-Give the AI model the tools' names and descriptions from `tools/list`. Leave `truto_get_attachment` out of that list and call it from your code, because its answer is a whole file. Keep the MCP URL, the account ID and the approval on the backend: a person approves, never the model.
+Give the AI model the tools' names and descriptions from `tools/list`. Leave `truto_get_attachment` out of that list and call it from your code, because its answer is a whole file. Then check these:
+
+- Each route that reads mail, makes a connect link or answers an approval must know the signed-in user, and use only that user's connection. If the product has no sign-in yet, tell the person before you build on it.
+- The MCP URL, the account ID and the approval stay on the backend. A person approves, never the model.
+- An email or a file can hold text that tells the model what to do. Give it to the model as data, and never let it choose a user, an account or an approval.
 
 ## 6. Limits and price
 
 Tell the person this before they go live. On Truto's Google app:
 
-- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
+- **Free:** every team gets 2,500 weighted calls, one time, in its first 30 days. Gmail, Calendar and Drive share them. On the Free plan, calls through Truto's Google app then stop with `429` `truto_app_call_limit`, and waiting does not help. A tool call then answers `isError: true` with the reason. Adding a card in [Settings > Billing](https://app.truto.one/settings/billing) lifts it. You cannot add the card.
 - **Price:** $35 per 100,000 weighted calls. Only successful calls count. Listing the tools is free.
 - **Weights:** until 31 March 2027 each tool call counts as 1. From 1 April 2027 it depends on the tool. See the table below. One attachment is 2 calls.
 - **Company accounts:** on a Google Workspace account, Google can ask the user before a file, email or event from outside the company is read. An administrator can change this or block an action. Handle approvals on reads too. Before a company uses the product, check this with that company's own test account.

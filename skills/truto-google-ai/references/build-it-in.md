@@ -54,7 +54,7 @@ export function toolData(result: any) {
 ```
 
 - `Mcp-Method` and `Mcp-Name` must match the body, or the call answers `400`.
-- Check every result before you read its data. `resultType: "input_required"` means Google wants an [approval](#approvals). `isError: true` means the call failed, with the reason in `result.content[0].text`.
+- Check every result before you read its data. `resultType: "input_required"` means Google wants an [approval](#approvals). `isError: true` means the call failed, with the reason in `result.content[0].text`. That is also how a used-up call limit and an ended sign-in show.
 - To list the tools with their arguments, send the method `tools/list` with the header `Mcp-Method: tools/list`, no `Mcp-Name`, and only `_meta` in `params`. They are in `result.tools`.
 
 ```ts
@@ -153,7 +153,7 @@ export async function answerApproval(
 }
 ```
 
-- **Allowed:** the action is done, and the data has the result, for example the sent message's `id`.
+- **Allowed:** the action is done, and the data has the result, for example the sent message's `id`. For a read in a chat, give the data to the model and let it answer the user's question again.
 - **Refused or closed:** `isError: true` with "Action canceled. The user declined the confirmation request." Do not try again until the user asks.
 - **Blocked by a company administrator:** the first call answers `isError: true`, with no question.
 - If the `elicitation` capability is missing from `_meta`, or the MCP version is older, there is no question: the call fails and says that the user must approve. Keep both as in `callTool`.
