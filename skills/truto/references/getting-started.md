@@ -94,7 +94,7 @@ truto link-tokens create --tenant-id "test-tenant-123" -o json
 
 Open `https://app.truto.one/connect-account?link_token=<link_token>` in a browser, pick the integration and sign in with the test account. Steps 5 and 6 build the same flow into your app.
 
-Two things to know. Connections are free, but Free allows up to 25 of them (a `402 free_plan_connection_limit` means delete one or add a card). Until a team admin adds a card in Settings > Billing, the connect screen says "Truto has not verified <team>". That is fine for testing. See [Verify your team](./plans-and-billing.md#verify-your-team).
+Two things to know. Connections are free, but Free allows up to 25 of them (a `402 free_plan_connection_limit` means delete one or add a card). Until a team admin adds a card in Settings > Billing, the connect screen says "Test connection" in place of the team's name, logo and colours to everybody outside the team. That is fine for testing, but the team can connect and reconnect only 20 times in 24 hours (`402 test_connection_limit`) and has [a few more limits](./plans-and-billing.md#free-teams-that-arent-verified). See [Verify your team](./plans-and-billing.md#verify-your-team).
 
 To grab the account from the CLI:
 

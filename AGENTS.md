@@ -48,6 +48,8 @@ Agent quickstart: https://truto.one/setup.md. Access and tokens: https://truto.o
   git diff --exit-code manifest/skills.json   # what CI runs
   ```
 
+  It also fails when a text about a plan limit leaves out what an agent must know there (`scripts/check-limit-texts.mjs`). The error names the file and what to add.
+
 - Check the Claude Code plugin: `claude plugin validate .`. Try it locally with `claude --plugin-dir .`.
 - Do not set `version` in `.claude-plugin/plugin.json`. Without it, Claude Code tracks the repository's commits, so `claude plugin update` delivers new skills.
 - Add a line to `CHANGELOG.md` under `[Unreleased]` for every change to what an agent is told.
