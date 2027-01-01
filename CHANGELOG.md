@@ -14,7 +14,7 @@ Dates are `YYYY-MM-DD`.
 
 ### Changed
 
-- `skills/truto/references/plans-and-billing.md`, `unified-api-customization.md`, `skills/truto-unified-mappings/SKILL.md` — After the trial and its 7 more days, calls and syncs on an installed Unified API stop without Pro, but webhooks about changes in a connected app keep coming. The price of a Gmail search, 1 plus 1 per message read, is for the Gmail API; the plans reference links the weights of tool calls through Google's own MCP servers.
+- `skills/truto/references/plans-and-billing.md`, `unified-api-customization.md`, `skills/truto-unified-mappings/SKILL.md` — After the trial and its 7 more days, calls and syncs on an installed Unified API stop without Pro, but webhooks about changes in a connected app keep coming. On Free, calls through Truto's Google app stop after 30 days or when the free calls are used, so reading the mail itself then needs a card. The price of a Gmail search, 1 plus 1 per message read, is for the Gmail API; tool calls through Google's own MCP servers weigh 1 until 31 March 2027, and from 1 April 2027 each tool has its own weight, which the plans reference links.
 
 - `skills/truto/references/connection-flow.md` — A team can have 4 people linking a phone at once. The next one gets `429` `truto_device_login_limit` with `Retry-After`.
 
