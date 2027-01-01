@@ -100,7 +100,7 @@ The person does this part, because it needs their Google Cloud project. Give the
 
 2. On **Data Access**, add `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/userinfo.profile` and the product's own scopes. Each name in the table follows `https://www.googleapis.com/auth/`.
 3. Create a separate client of the type **Web application** with **Use this client for an AI-powered agent** selected.
-4. In the Truto dashboard, open the integration's **Configuration** tab. Under **OAuth credentials for AI agents**, turn on **Use your own OAuth app for AI agents**, add the **Redirect URL** shown there to the Google client, enter the client ID, the client secret and the full list of scopes, and save. Never ask for the client secret in the chat.
+4. In the Truto dashboard, open the integration's **Configuration** tab. Under **AI agents**, turn on **Use your own OAuth app for AI agents**, add the **Redirect URL** shown there to the Google client, enter the client ID, the client secret and the full list of scopes, and save. Never ask for the client secret in the chat.
 
 Then turn on the sign-in with the two commands above, for that integration. While the Google app is in **Testing**, only its test users can connect, and each connection ends after 7 days.
 
