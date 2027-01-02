@@ -6,6 +6,7 @@ Read this to connect a customer's app account (a connection, or integrated accou
 |---|---|
 | Connect a new account | `POST /link-token` with `tenant_id`, then `authenticate(linkToken)` in the frontend |
 | Know the account is ready | Wait for the `integrated_account:active` webhook event |
+| Connect from the vendor's own app store, such as a public Shopify app | Redirect to `/connect/<integration>` from your server: [Start from the app's own store](#start-from-the-apps-own-store-shopify) |
 | Fix an expired or revoked account | `POST /link-token` with `integrated_account_id` (reconnect), never a new account |
 | Connect many accounts | Connections are free; Free allows up to 25 (see [Plans and Billing](./plans-and-billing.md)) |
 
@@ -241,6 +242,37 @@ app.post("/api/truto/link-token", async (req, res) => {
 ```
 
 Your frontend should show a "Reconnect" button when an account is in a failed state, calling the same `authenticate()` flow with the existing account's ID passed to the backend. No `tenant_id` is needed for reconnection — the account already knows its tenant.
+
+---
+
+## Start From the App's Own Store (Shopify)
+
+Use this when the install starts at the vendor: the end user clicks **Install** in the vendor's app store, and the vendor opens an address on your server. Shopify requires it for every public app. Nobody may type the store's address, and the sign-in must come before any screen, so never send those users to a Truto connection link or `authenticate()`.
+
+Your server redirects the browser straight to the sign-in:
+
+```http
+https://api.truto.one/connect/<integration name>?link_token=<link_token>&environment_integration_id=<environment_integration_id>&<field>=<value>
+```
+
+1. Check the vendor's signature, the age of the request and the form of the account name. Refuse anything else before you call Truto.
+2. Find the account: `GET /integrated-account?tenant_id=<shop>&environment_integration_id=<id>`. Look up accounts that were connected earlier under another `tenant_id` by their ID first. On Shopify a second account for the same app and store makes the first one stop working.
+3. Choose by what you find:
+   - No account: `POST /link-token` with `tenant_id`.
+   - `needs_reauth`, or a small test call answers `401`: `POST /link-token` with `integrated_account_id` and `persist_previous_context: true`.
+   - `connecting`: wait.
+   - `402`, `403`, `429`, `5xx` or a timeout: show a page to try again. Do not start a sign-in.
+4. In both link tokens, set `redirect_uri` to your app's page, and `context` to the connect form's fields, such as `{ "subdomain": "acme" }`.
+5. Put the same fields in the address too, for a reconnect as well. `context` alone answers `400`, because Truto fills the sign-in host from the address.
+6. On the `redirect_uri` page, take the store from a signed cookie of yours (`HttpOnly; Secure; SameSite=Lax`; `Strict` is not sent on the way back from Truto). Do not trust the query parameters. Read the account from Truto.
+
+A Free team that isn't verified can't use this: Truto opens the Connect UI, which asks for the fields.
+
+For a public Shopify app, your server also answers the webhooks `customers/data_request`, `customers/redact` and `shop/redact`: `401` for a wrong `X-Shopify-Hmac-Sha256` over the raw body, `200` otherwise. Do not point them at a Truto webhook URL, which answers `400`. Shopify sends `shop/redact` 48 hours after an uninstall, so check that the store did not install again before you delete its account.
+
+Before you build for Shopify, tell the user two rules that can make Shopify refuse the app: charges must go through Shopify's billing, and requirements 2.2.2 and 2.2.3 ask for an app inside the Shopify admin, while this sign-in is for an app outside it. Only Shopify decides.
+
+The [Shopify guide](https://truto.one/docs/integration-guides/shopify#publish-a-public-app-on-the-shopify-app-store) has the whole server in one file, the whole `shopify.app.toml`, the test on a development store and the steps to submit. Copy the server from there.
 
 ---
 

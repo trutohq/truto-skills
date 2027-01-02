@@ -14,6 +14,8 @@ Dates are `YYYY-MM-DD`.
 
 ### Changed
 
+- `skills/truto/references/connection-flow.md` — How to start a connection from the vendor's own app store, for a public Shopify app: the sign-in address your server builds, when to reconnect and when to wait, Shopify's three privacy webhooks, and two rules that can make Shopify refuse the app.
+
 - `skills/truto-google-ai/SKILL.md`, `references/gmail-push.md` — Store the mailbox's history ID before you subscribe to new mail. Google sends a first notice at once only when nobody watches the mailbox yet, so a product that waited for it could skip the first new email.
 
 - `skills/truto-google-ai/SKILL.md` — Google Tasks, Sheets, Slides and Docs for an AI product or agent, on the person's own Google client: the APIs and scopes of each, how to make the client, and where it goes in Truto.
